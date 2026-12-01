@@ -2,7 +2,7 @@ import type { SessionSummary } from '@shared/profile';
 import type { AlgorithmId } from '@shared/types';
 
 const COLOR: Record<AlgorithmId, string> = {
-  bubble: 'var(--edif-2)', merge: 'var(--verde)', quick: 'var(--azul)', bst: 'var(--ambar)', bfs: 'var(--coral)', dijkstra: 'var(--asfalto)',
+  bubble: 'var(--edif-2)', insertion: 'var(--verde)', binary: 'var(--azul)', dfs: 'var(--coral)', merge: 'var(--verde)', quick: 'var(--azul)', bst: 'var(--ambar)', bfs: 'var(--coral)', dijkstra: 'var(--asfalto)',
 };
 
 /**

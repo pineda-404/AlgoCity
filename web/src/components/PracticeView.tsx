@@ -1,6 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Exercise } from '@shared/types';
-import type { GraphState } from '@shared/engines';
+import { ES_GRAFO, type GraphState } from '@shared/engines';
+import { useNarrow } from '../city/useNarrow';
+import { GuiaInicial, guiaVista } from './GuiaInicial';
 import { Scene } from '../city/Scene';
 import { CommandBar } from './CommandBar';
 import { Bar, Dialog, HelpDialog, Toast, fmtTiempo } from './ui';
@@ -11,6 +13,7 @@ const BOTONES: Record<string, { label: string; atajo: string; key: string }> = {
   skip: { label: 'Avanza', atajo: 'A', key: 'a' },
   left: { label: '← Izquierda', atajo: '←', key: 'ArrowLeft' },
   right: { label: 'Derecha →', atajo: '→', key: 'ArrowRight' },
+  found: { label: '✓ Encontrado', atajo: 'E', key: 'e' },
 };
 
 /** Pantalla de ejecución guiada (P05): ciudad, asistente, pseudocódigo y mando. */
@@ -24,7 +27,10 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
 }) {
   const p = usePractice({ exercise, examen, coop, onProgress, onFinish });
   const { eng, state, stats } = p;
-  const grafo = exercise.algoritmo === 'bfs' || exercise.algoritmo === 'dijkstra';
+  const grafo = ES_GRAFO(exercise.algoritmo);
+  const angosto = useNarrow(980);
+  const [guia, setGuia] = useState(() => !guiaVista());
+  const ultimo = [...p.msgs].reverse().find((m) => m.kind !== 'tu' && m.kind !== 'pensando');
   const pendientes = grafo ? (state as GraphState).nodes.filter((n) => !(state as GraphState).order.includes(n)) : [];
   const bloqueado = !!coop && !coop.miTurno;
 
@@ -55,7 +61,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
   }, [eng, p]);
 
   const sugerencias = [
-    ...eng.acciones.flatMap((a) => ({ swap: ['Intercambia'], skip: ['Avanza'], left: ['Izquierda'], right: ['Derecha'], visit: pendientes.length ? [`Visita ${pendientes[0]}`] : [] }[a] ?? [])),
+    ...eng.acciones.flatMap((a) => ({ swap: ['Intercambia'], skip: ['Avanza'], left: ['Izquierda'], right: ['Derecha'], found: ['Encontrado'], visit: pendientes.length ? [`Visita ${pendientes[0]}`] : [] }[a] ?? [])),
     ...(examen ? [] : ['Retrocede el tiempo', 'Dame una pista', '¿Por qué?']),
     '¿Qué puedo decir?',
   ];
@@ -80,11 +86,18 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
             {!examen && <button className="btn chico" onClick={() => p.run({ type: 'hint' }, 'boton')} disabled={p.done}>Pista <kbd>P</kbd></button>}
             {!coop && <button className="btn chico fantasma" onClick={() => p.run({ type: 'restart' }, 'boton')}>Reiniciar</button>}
             <button className="btn chico fantasma" onClick={() => p.setHelpOpen(true)}>¿Qué puedo decir? <kbd>?</kbd></button>
+            <button className="btn chico fantasma" onClick={() => setGuia(true)}>Guía rápida</button>
             <span className="der tenue num" aria-live="off">{p.progreso !== null ? `Paso ${stats.pasos} de ${p.total}` : ''}</span>
           </div>
         </div>
 
         <p className="pregunta" aria-live="polite">{p.done ? eng.final(state) : bloqueado ? `Turno de ${coop!.turnoDe}. ${eng.intro(state)}` : eng.intro(state)}</p>
+        {/* En celular el panel del asistente queda abajo: se muestra aquí su último mensaje. */}
+        {angosto && ultimo && (
+          <div className={`msg ${ultimo.kind} ultimo-msg`} aria-hidden="true">
+            <small>{ultimo.who}</small>{ultimo.text}
+          </div>
+        )}
 
         {!p.done && (
           <div className="acciones-alg" role="group" aria-label="Acciones del algoritmo">
@@ -135,15 +148,17 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
           </div>
         </div>
 
-        <div className="panel">
-          <div className="etiqueta" style={{ marginBottom: 6 }}>Plano del algoritmo</div>
+        <details className="panel plegable" open>
+          <summary className="etiqueta">Plano del algoritmo</summary>
           <pre className="pseudo" aria-label="Pseudocódigo">
             {eng.pseudocodigo.map((l, k) => <div key={k} className={k === eng.line(state) ? 'on' : ''} aria-current={k === eng.line(state) ? 'step' : undefined}>{l}</div>)}
           </pre>
-        </div>
+        </details>
 
-        <div className="panel">
-          <div className="etiqueta">Estado</div>
+        <ReferenciaRapida acciones={eng.acciones.filter((a) => BOTONES[a]).map((a) => BOTONES[a])} grafo={grafo} examen={examen} abierta={!angosto} />
+
+        <details className="panel plegable" open>
+          <summary className="etiqueta">Estado</summary>
           <p style={{ fontSize: '.92rem', marginTop: 4 }}>{eng.describe(state)}</p>
           {p.progreso !== null && <div style={{ marginTop: 10 }}><Bar value={p.progreso} label="Progreso del ejercicio" /></div>}
           <div className="contadores num">
@@ -152,10 +167,11 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
             {!examen && <span><b>{stats.pistas}</b> pistas</span>}
             <span><b>{fmtTiempo(p.segundos)}</b></span>
           </div>
-        </div>
+        </details>
         {extraPanel}
       </aside>
 
+      {guia && !p.helpOpen && <GuiaInicial algoritmo={eng.nombre} grafo={grafo} onClose={() => setGuia(false)} />}
       {p.helpOpen && <HelpDialog acciones={eng.acciones} nodo={pendientes[0]} onClose={() => p.setHelpOpen(false)} />}
       {p.confirm && (
         <Dialog titulo="¿Quisiste decir esto?" onClose={() => p.confirmar(false)}>
@@ -174,5 +190,30 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
         </Toast>
       )}
     </div>
+  );
+}
+
+/**
+ * Referencia rápida persistente de atajos y comandos (Lab 13, recomendación 2:
+ * reducir el esfuerzo para encontrar la información, ítems 10 y 12 del PSSUQ).
+ */
+function ReferenciaRapida({ acciones, grafo, examen, abierta }: { acciones: { label: string; atajo: string }[]; grafo: boolean; examen: boolean; abierta: boolean }) {
+  const filas: [string, string][] = [
+    ...acciones.map((a): [string, string] => [a.atajo, a.label.replace(/[←→✓]\s?|\s?[←→]/g, '').trim()]),
+    ...(grafo ? [['Clic', 'Visitar la estación del mapa'] as [string, string]] : []),
+    ...(examen ? [] : [['Z', 'Retroceder el tiempo'], ['P', 'Pedir una pista']] as [string, string][]),
+    ['R', 'Repetir lo último'],
+    ['S', 'Parar la voz'],
+    ['M', 'Hablar por micrófono'],
+    ['?', 'Ver todo lo que puedo decir'],
+  ];
+  return (
+    <details className="panel plegable" open={abierta}>
+      <summary className="etiqueta">Atajos y comandos</summary>
+      <ul className="ref-rapida">
+        {filas.map(([k, t]) => <li key={k + t}><kbd>{k}</kbd><span>{t}</span></li>)}
+      </ul>
+      <p className="tenue" style={{ fontSize: '.85rem', marginTop: 6 }}>Por voz di lo mismo: “intercambia”, “dame una pista”, “¿por qué?”, “para”.</p>
+    </details>
   );
 }

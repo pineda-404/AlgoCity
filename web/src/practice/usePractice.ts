@@ -362,7 +362,7 @@ export function usePractice({ exercise, examen, coop, onProgress, onFinish }: Op
       case 'turn-pass': return coop ? coop.turno('ceder') : say('info', 'Los turnos solo existen en salas cooperativas.');
       case 'ask': return void ask(cmd.text);
       case 'unknown': {
-        const ejemplos = eng.acciones.map((a) => ({ swap: '"intercambia"', skip: '"avanza"', left: '"izquierda"', right: '"derecha"', visit: '"visita B"' }[a]));
+        const ejemplos = eng.acciones.map((a) => ({ swap: '"intercambia"', skip: '"avanza"', left: '"izquierda"', right: '"derecha"', found: '"encontrado"', visit: '"visita B"' }[a]));
         return say('info', `No reconocí "${cmd.text}" como comando, así que la ciudad no cambió. Puedes decir ${ejemplos.join(', ')}, "dame una pista" o "¿qué puedo decir?".`);
       }
     }
