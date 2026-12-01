@@ -1,5 +1,5 @@
-import type { BstState, BubbleState, GraphState, MergeState, QuickState } from '@shared/engines';
-import { ENGINES } from '@shared/engines';
+import type { BinaryState, BstState, BubbleState, GraphState, InsertionState, MergeState, QuickState } from '@shared/engines';
+import { ENGINES, binaryMid } from '@shared/engines';
 import type { Exercise } from '@shared/types';
 import { Buildings, type Zone } from './Buildings';
 import { Tree } from './Tree';
@@ -16,6 +16,22 @@ export function Scene({ ex, state, jam, jamNode, onVisit }: { ex: Exercise; stat
       const s = state as BubbleState;
       const n = s.a.length;
       return <Buildings values={s.a} labels={s.labels} focus={done ? [] : [s.j, s.j + 1]} lit={s.a.map((_, k) => done || k >= n - s.i)} jam={jam} done={done} ariaLabel={aria} />;
+    }
+    case 'insertion': {
+      const s = state as InsertionState;
+      // Zona ordenada a la izquierda; la clave que camina va resaltada.
+      const zones: Zone[] = done ? [] : [{ from: 0, to: s.i, tipo: 'izq', label: 'Zona ordenada' }];
+      return <Buildings values={s.a} labels={s.labels} focus={done ? [] : [s.j - 1, s.j]} lit={s.a.map((_, k) => done || (k < s.i && k !== s.j))} zones={zones} jam={jam} done={done} ariaLabel={aria} />;
+    }
+    case 'binary': {
+      const s = state as BinaryState;
+      const m = done ? s.found : binaryMid(s);
+      const zones: Zone[] = done ? [] : [{ from: s.lo, to: s.hi + 1, tipo: 'pend', label: `Tramo activo · busco ${s.target}` }];
+      return (
+        <Buildings values={s.a} focus={m !== null && m !== undefined ? [m] : []} lit={s.a.map((_, k) => k === s.found)}
+          dim={s.a.map((_, k) => !done && (k < s.lo || k > s.hi))} zones={zones} pivot={done ? undefined : (m ?? undefined)} pivotLabel="MEDIO"
+          jam={jam} done={done && s.found !== null} ariaLabel={aria} />
+      );
     }
     case 'quick': {
       const s = state as QuickState;
@@ -47,6 +63,7 @@ export function Scene({ ex, state, jam, jamNode, onVisit }: { ex: Exercise; stat
     case 'bst':
       return <Tree s={state as BstState} jam={jam} done={done} ariaLabel={aria} />;
     case 'bfs':
+    case 'dfs':
     case 'dijkstra': {
       const s = state as GraphState;
       const f = eng.focus(state).nodes ?? [];

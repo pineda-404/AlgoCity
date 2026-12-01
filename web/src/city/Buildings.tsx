@@ -21,6 +21,8 @@ export interface BuildingsProps {
   dim?: boolean[];
   zones?: Zone[];
   pivot?: number;
+  /** Texto del cartel sobre el edificio destacado (por defecto PIVOTE). */
+  pivotLabel?: string;
   divider?: number;
   out?: number[];
   jam: boolean;
@@ -48,7 +50,7 @@ function useStableKeys(values: number[]): number[] {
 }
 
 export function Buildings(props: BuildingsProps) {
-  const { values, labels, focus, lit, dim, zones, pivot, divider, out, jam, done } = props;
+  const { values, labels, focus, lit, dim, zones, pivot, pivotLabel = 'PIVOTE', divider, out, jam, done } = props;
   const W = useNarrow() ? 620 : 1000;
   const ids = useStableKeys(values);
   const n = Math.max(values.length, 1);
@@ -143,7 +145,7 @@ export function Buildings(props: BuildingsProps) {
             {esPivote && (
               <g>
                 <rect x={-38} y={y - 76} width={76} height={26} rx={13} fill="var(--azul)" />
-                <text x={0} y={y - 58} textAnchor="middle" fontFamily="var(--f-senal)" fontWeight="800" fontSize="14" fill="#fff">PIVOTE</text>
+                <text x={0} y={y - 58} textAnchor="middle" fontFamily="var(--f-senal)" fontWeight="800" fontSize="14" fill="#fff">{pivotLabel}</text>
               </g>
             )}
             {foco && !done && <path d={`M-9 ${ground - 6} l9 -12 l9 12 z`} fill={jam ? 'var(--coral)' : 'var(--asfalto)'} />}
