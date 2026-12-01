@@ -152,25 +152,81 @@ export function pickSTT(pref: 'auto' | 'webspeech' | 'whisper' | 'ninguno', serv
 
 export type Tono = 'calmo' | 'neutral' | 'entusiasta';
 
+/** Traduce símbolos a palabras para que la voz los lea bien. */
+function legible(text: string): string {
+  return text
+    .replace(/[→]/g, ' a ')
+    .replace(/≤/g, ' menor o igual que ')
+    .replace(/≥/g, ' mayor o igual que ')
+    .replace(/∞/g, 'infinito')
+    .replace(/A\[(\w+)\]/g, 'A de $1')
+    .replace(/′/g, ' minutos');
+}
+
+/**
+ * Divide el texto en frases. Así la narración se puede cortar entre frases y se evita
+ * el corte de Chrome en textos de más de ~15 s.
+ */
+export function frases(text: string): string[] {
+  return (text.match(/[^.!?¡¿]+[.!?]*|[¡¿][^.!?]+[.!?]*/g) ?? [text]).map((f) => f.trim()).filter(Boolean);
+}
+
+type SpeakingListener = (hablando: boolean) => void;
+const oyentes = new Set<SpeakingListener>();
+let hablando = false;
+let turno = 0; // invalida las frases pendientes de una narración cortada
+
+function setHablando(v: boolean) {
+  if (hablando === v) return;
+  hablando = v;
+  oyentes.forEach((f) => f(v));
+}
+
 export const tts = {
   available: () => typeof window !== 'undefined' && 'speechSynthesis' in window,
   voz(): SpeechSynthesisVoice | null {
     const voces = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es'));
     return voces.find((v) => /pe|419|mx|us/i.test(v.lang)) ?? voces[0] ?? null;
   },
+  /** ¿El asistente está hablando ahora? */
+  get hablando() {
+    return hablando;
+  },
+  /** Avisa cuando la voz empieza o termina (para mostrar el botón "Parar voz"). */
+  subscribe(f: SpeakingListener): () => void {
+    oyentes.add(f);
+    return () => oyentes.delete(f);
+  },
   speak(text: string, opts: { rate: number; tono: Tono }) {
     if (!tts.available() || !text) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[→]/g, ' a ').replace(/≤/g, ' menor o igual que ').replace(/≥/g, ' mayor o igual que ').replace(/∞/g, 'infinito'));
-    u.lang = 'es-PE';
+    const mio = ++turno;
+    const partes = frases(legible(text));
     const v = tts.voz();
-    if (v) u.voice = v;
     // Diseño emocional: voz más pausada y grave cuando el estudiante está frustrado o cansado.
-    u.rate = Math.max(0.5, Math.min(2, opts.rate * (opts.tono === 'calmo' ? 0.9 : opts.tono === 'entusiasta' ? 1.05 : 1)));
-    u.pitch = opts.tono === 'calmo' ? 0.92 : opts.tono === 'entusiasta' ? 1.12 : 1;
-    speechSynthesis.speak(u);
+    const rate = Math.max(0.5, Math.min(2, opts.rate * (opts.tono === 'calmo' ? 0.9 : opts.tono === 'entusiasta' ? 1.05 : 1)));
+    const pitch = opts.tono === 'calmo' ? 0.92 : opts.tono === 'entusiasta' ? 1.12 : 1;
+    let pendientes = partes.length;
+    partes.forEach((p) => {
+      const u = new SpeechSynthesisUtterance(p);
+      u.lang = 'es-PE';
+      if (v) u.voice = v;
+      u.rate = rate;
+      u.pitch = pitch;
+      const fin = () => {
+        pendientes--;
+        if (mio === turno && pendientes <= 0) setHablando(false);
+      };
+      u.onend = fin;
+      u.onerror = fin;
+      speechSynthesis.speak(u);
+    });
+    setHablando(partes.length > 0);
   },
+  /** Corta la narración en el acto, aunque no haya terminado la frase. */
   cancel() {
+    turno++;
     if (tts.available()) speechSynthesis.cancel();
+    setHablando(false);
   },
 };

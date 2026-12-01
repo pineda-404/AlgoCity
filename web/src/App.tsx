@@ -3,6 +3,7 @@ import type { Exercise } from '@shared/types';
 import type { TextSize } from '@shared/profile';
 import { useStore } from './state/store';
 import { Logo } from './components/ui';
+import { VozFlotante } from './components/VozControl';
 import { health, setConsent, type Health } from './llm/client';
 import type { PracticeResult } from './practice/usePractice';
 import { Bienvenida } from './screens/Bienvenida';
@@ -196,6 +197,7 @@ export function App() {
         )}
         <main id="contenido">{pantalla}</main>
       </div>
+      <VozFlotante />
     </NavCtx.Provider>
   );
 }

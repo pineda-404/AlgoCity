@@ -3,6 +3,7 @@ import { pickSTT, type Alternative, type STTProvider } from '../voice/voice';
 import { health } from '../llm/client';
 import { useStore } from '../state/store';
 import { tts } from '../voice/voice';
+import { BotonVoz } from './VozControl';
 
 /**
  * Barra de mando: micrófono (Web Speech API o Whisper), campo de texto y frases rápidas.
@@ -89,6 +90,9 @@ export function CommandBar({ onInput, sugerencias, onSugerencia, disabled }: {
         <input id="cmd-texto" className="input" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={disabled}
           onKeyDown={(e) => e.key === 'Enter' && enviar()} placeholder='Di o escribe: "intercambia", "dame una pista", "¿por qué?"…' autoComplete="off" />
         <button className="btn prim" type="button" onClick={enviar} disabled={disabled}>Enviar</button>
+      </div>
+      <div className="mando-voz">
+        <BotonVoz />
       </div>
       <div className="fila" style={{ marginTop: 10 }}>
         {sugerencias.map((s) => (
