@@ -11,6 +11,8 @@ import { RoomManager, type RoomMode, type Room, type Usuario, type SalaMock, typ
 import { ALGORITHMS, type Action, type AlgorithmId, type Exercise } from '../shared/types';
 import { validateExercise } from '../shared/exercises';
 
+// `npm start` funciona igual en Windows, macOS y Linux (antes usaba NODE_ENV=..., que falla en Windows).
+if (process.argv.includes('--produccion')) process.env.NODE_ENV ??= 'production';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3001);
 const app = express();

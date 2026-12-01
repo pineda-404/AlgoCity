@@ -1,6 +1,6 @@
 {
   "name": "algocity",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "description": "AlgoCity: algoritmos como ciudad navegable. PWA con voz, LLM y salas multiusuario (CC451 IHC, UNI 2026-II).",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "dev:web": "vite",
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc --noEmit && vite build",
-    "start": "NODE_ENV=production tsx server/index.ts",
+    "start": "tsx server/index.ts --produccion",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "capturas": "tsx scripts/capturas.ts"
