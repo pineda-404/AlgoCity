@@ -237,7 +237,7 @@ export interface Recommendation {
   enfoque: ErrorType | null;
 }
 
-export const ORDEN_CURRICULAR: AlgorithmId[] = ['bubble', 'merge', 'quick', 'bst', 'bfs', 'dijkstra'];
+export const ORDEN_CURRICULAR: AlgorithmId[] = ['bubble', 'insertion', 'binary', 'merge', 'quick', 'bst', 'bfs', 'dfs', 'dijkstra'];
 
 export function recommend(p: Profile): Recommendation {
   const recientes = p.sesiones.slice(-10);
@@ -256,7 +256,7 @@ export function recommend(p: Profile): Recommendation {
     return { algoritmo: nuevo, enfoque: null, razon: primero ? `Empieza por ${NOMBRES[nuevo]}: es la mejor puerta de entrada a la ciudad.` : `Ya dominas lo anterior. El siguiente barrio por descubrir es ${NOMBRES[nuevo]}.` };
   }
   const flojo = [...ORDEN_CURRICULAR].sort((a, b) => (p.progreso[a]?.dominio ?? 0) - (p.progreso[b]?.dominio ?? 0))[0];
-  return { algoritmo: flojo, enfoque: null, razon: `Ya recorriste los 6 algoritmos. ${NOMBRES[flojo]} es donde tienes menos dominio: practícalo en modo examen.` };
+  return { algoritmo: flojo, enfoque: null, razon: `Ya recorriste los ${ALGORITHMS.length} algoritmos. ${NOMBRES[flojo]} es donde tienes menos dominio: practícalo en modo examen.` };
 }
 
 function errorLabelCorto(e: ErrorType): string {
@@ -267,6 +267,9 @@ function errorLabelCorto(e: ErrorType): string {
     fusionar: 'fusionar barrios',
     'insertar-bst': 'girar en los cruces del árbol',
     'visitar-nodo': 'elegir la siguiente estación',
+    'insertar-clave': 'decidir hasta dónde baja la clave',
+    'buscar-mitad': 'elegir la mitad correcta',
+    'visitar-profundidad': 'profundizar en el recorrido',
     'comando-no-valido': 'dar comandos',
   }[e];
 }

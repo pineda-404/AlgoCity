@@ -5,10 +5,13 @@ export const CATALOGO: Exercise[] = (catalogo as Exercise[]).map((e) => ({ ...e,
 
 export const NOMBRES: Record<AlgorithmId, string> = {
   bubble: 'Bubble Sort',
+  insertion: 'Insertion Sort',
   merge: 'Merge Sort',
   quick: 'Quick Sort',
+  binary: 'Búsqueda binaria',
   bst: 'Árbol binario de búsqueda',
   bfs: 'BFS',
+  dfs: 'DFS',
   dijkstra: 'Dijkstra',
 };
 
@@ -19,6 +22,9 @@ export const ERROR_LABEL: Record<ErrorType, string> = {
   fusionar: 'Elegir quién entra al fusionar',
   'insertar-bst': 'Elegir el lado en el árbol',
   'visitar-nodo': 'Elegir la siguiente estación',
+  'insertar-clave': 'Decidir hasta dónde baja la clave',
+  'buscar-mitad': 'Elegir la mitad en la búsqueda',
+  'visitar-profundidad': 'Profundizar en el recorrido',
   'comando-no-valido': 'Comando no válido',
 };
 
@@ -29,6 +35,9 @@ export const ERROR_ALGO: Record<ErrorType, AlgorithmId | null> = {
   fusionar: 'merge',
   'insertar-bst': 'bst',
   'visitar-nodo': 'dijkstra',
+  'insertar-clave': 'insertion',
+  'buscar-mitad': 'binary',
+  'visitar-profundidad': 'dfs',
   'comando-no-valido': null,
 };
 
@@ -65,9 +74,20 @@ export function generateVariant(alg: AlgorithmId, nivel: Level, weakSpots: Error
   const int = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
   const base: Omit<Exercise, 'algoritmo' | 'titulo' | 'metafora'> = { id: `v-${alg}-${seed}`, nivel, origen: 'generador' };
 
-  if (alg === 'bubble' || alg === 'quick' || alg === 'merge') {
+  if (alg === 'binary') {
+    const valores = new Set<number>();
+    while (valores.size < n + 2) valores.add(int(1, 99));
+    const datos = [...valores].sort((a, b) => a - b);
+    // Si falla eligiendo la mitad, a veces busca un valor que no está (obliga a llegar al tramo vacío).
+    const ausente = weakSpots.includes('buscar-mitad') && r() < 0.4;
+    let objetivo = datos[int(0, datos.length - 1)];
+    if (ausente) for (let v = 2; v < 99; v++) if (!valores.has(v)) { objetivo = v; break; }
+    return { ...base, algoritmo: 'binary', titulo: 'Edificio por encontrar', metafora: ausente ? '¿Está o no está? Revisa con cuidado cada mitad.' : 'Una avenida ordenada generada para ti.', datos, objetivo };
+  }
+
+  if (alg === 'bubble' || alg === 'insertion' || alg === 'quick' || alg === 'merge') {
     let datos: number[];
-    const cerca = (alg === 'bubble' && weakSpots.includes('decidir-intercambio')) || (alg === 'quick' && weakSpots.includes('elegir-pivote')) || (alg === 'merge' && weakSpots.includes('fusionar'));
+    const cerca = (alg === 'bubble' && weakSpots.includes('decidir-intercambio')) || (alg === 'insertion' && weakSpots.includes('insertar-clave')) || (alg === 'quick' && weakSpots.includes('elegir-pivote')) || (alg === 'merge' && weakSpots.includes('fusionar'));
     if (cerca) {
       // Valores parecidos y repetidos: obligan a mirar la condición con cuidado.
       const centro = int(4, 8);
@@ -75,7 +95,7 @@ export function generateVariant(alg: AlgorithmId, nivel: Level, weakSpots: Error
     } else {
       datos = Array.from({ length: n }, () => int(1, alg === 'bubble' ? 9 : 99));
     }
-    const titulo = alg === 'bubble' ? 'Avenida nueva' : alg === 'quick' ? 'Barrio por partir' : 'Barrios por fusionar';
+    const titulo = alg === 'insertion' ? 'Edificios por acomodar' : alg === 'bubble' ? 'Avenida nueva' : alg === 'quick' ? 'Barrio por partir' : 'Barrios por fusionar';
     return { ...base, algoritmo: alg, titulo, metafora: cerca ? 'Edificios de alturas muy parecidas: fíjate bien en cada comparación.' : 'Una avenida generada para ti.', datos };
   }
 
@@ -107,8 +127,8 @@ export function generateVariant(alg: AlgorithmId, nivel: Level, weakSpots: Error
   const grafo: GraphData = { nodos: letras, aristas, coords: circleLayout(letras) };
   return {
     ...base, algoritmo: alg, grafo, inicio: 'A', destino: letras[letras.length - 1],
-    titulo: alg === 'bfs' ? 'Red de metro nueva' : 'Ruta por calcular',
-    metafora: alg === 'bfs' ? 'Una red de metro generada para ti.' : 'Tramos con tiempos generados para ti.',
+    titulo: alg === 'bfs' ? 'Red de metro nueva' : alg === 'dfs' ? 'Red por explorar' : 'Ruta por calcular',
+    metafora: alg === 'bfs' ? 'Una red de metro generada para ti.' : alg === 'dfs' ? 'Un laberinto de estaciones generado para ti.' : 'Tramos con tiempos generados para ti.',
   };
 }
 
@@ -132,14 +152,21 @@ export interface ParseResult {
 /** Convierte lo que escribe el estudiante (su práctica, su tarea) en un ejercicio. */
 export function parseCustom(alg: AlgorithmId, texto: string, inicio?: string, destino?: string): ParseResult {
   const id = `propio-${alg}-${Date.now()}`;
-  if (alg === 'bubble' || alg === 'merge' || alg === 'quick' || alg === 'bst') {
+  if (alg === 'bubble' || alg === 'insertion' || alg === 'merge' || alg === 'quick' || alg === 'bst' || alg === 'binary') {
     const nums = (texto.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
     if (nums.length < 2) return { ok: false, error: 'Escribe al menos 2 números separados por comas o espacios.' };
     if (nums.length > 12) return { ok: false, error: 'Usa como máximo 12 números para que la ciudad se vea bien.' };
     if (nums.some((x) => Math.abs(x) > 999)) return { ok: false, error: 'Usa números entre -999 y 999.' };
     const ex: Exercise = { id, algoritmo: alg, titulo: 'Tus datos', metafora: 'Ejercicio armado con tus propios datos.', nivel: 'intermedio', origen: 'propio' };
     if (alg === 'bst') ex.inserciones = nums;
-    else ex.datos = nums;
+    else if (alg === 'binary') {
+      // En la búsqueda binaria el campo "inicio" trae el valor a buscar.
+      const obj = Number(String(inicio ?? '').replace(',', '.'));
+      if (!inicio || !Number.isFinite(obj)) return { ok: false, error: 'Escribe el valor que quieres buscar.' };
+      ex.datos = [...nums].sort((a, b) => a - b);
+      ex.objetivo = obj;
+      ex.metafora = 'Tus datos ordenados de menor a mayor (la búsqueda binaria lo necesita).';
+    } else ex.datos = nums;
     return { ok: true, exercise: ex };
   }
   // Grafo: una arista por línea: "A B 4" o "A - B : 4"
@@ -184,10 +211,14 @@ export function parseCustom(alg: AlgorithmId, texto: string, inicio?: string, de
 export function validateExercise(ex: Partial<Exercise>, alg: AlgorithmId): ex is Exercise {
   if (!ex || ex.algoritmo !== alg) return false;
   if (alg === 'bst') return Array.isArray(ex.inserciones) && ex.inserciones.length >= 3 && ex.inserciones.length <= 12 && ex.inserciones.every(Number.isFinite);
-  if (alg === 'bfs' || alg === 'dijkstra') {
+  if (alg === 'binary') {
+    const d = ex.datos;
+    return Array.isArray(d) && d.length >= 3 && d.length <= 12 && d.every(Number.isFinite) && d.every((x, i) => i === 0 || d[i - 1] <= x) && typeof ex.objetivo === 'number';
+  }
+  if (alg === 'bfs' || alg === 'dfs' || alg === 'dijkstra') {
     const g = ex.grafo;
     if (!g || !Array.isArray(g.nodos) || !Array.isArray(g.aristas) || g.nodos.length < 3 || g.nodos.length > 10) return false;
-    return g.aristas.every((a) => Array.isArray(a) && g.nodos.includes(a[0]) && g.nodos.includes(a[1]) && (alg === 'bfs' || (typeof a[2] === 'number' && a[2] >= 0)));
+    return g.aristas.every((a) => Array.isArray(a) && g.nodos.includes(a[0]) && g.nodos.includes(a[1]) && (alg !== 'dijkstra' || (typeof a[2] === 'number' && a[2] >= 0)));
   }
   return Array.isArray(ex.datos) && ex.datos.length >= 3 && ex.datos.length <= 12 && ex.datos.every(Number.isFinite);
 }

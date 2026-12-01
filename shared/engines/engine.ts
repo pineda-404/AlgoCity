@@ -95,5 +95,6 @@ export function describeAction(a: Action): string {
     case 'left': return 'izquierda';
     case 'right': return 'derecha';
     case 'visit': return `visita ${a.node}`;
+    case 'found': return 'encontrado';
   }
 }

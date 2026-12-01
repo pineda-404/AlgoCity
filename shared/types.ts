@@ -1,7 +1,7 @@
 /** Tipos compartidos entre la PWA, el servidor y las pruebas. */
 
-export type AlgorithmId = 'bubble' | 'merge' | 'quick' | 'bst' | 'bfs' | 'dijkstra';
-export const ALGORITHMS: AlgorithmId[] = ['bubble', 'merge', 'quick', 'bst', 'bfs', 'dijkstra'];
+export type AlgorithmId = 'bubble' | 'insertion' | 'merge' | 'quick' | 'binary' | 'bst' | 'bfs' | 'dfs' | 'dijkstra';
+export const ALGORITHMS: AlgorithmId[] = ['bubble', 'insertion', 'merge', 'quick', 'binary', 'bst', 'bfs', 'dfs', 'dijkstra'];
 
 /** Tipos de error que alimentan el perfil adaptativo (RF-13). */
 export type ErrorType =
@@ -11,6 +11,9 @@ export type ErrorType =
   | 'fusionar'
   | 'insertar-bst'
   | 'visitar-nodo'
+  | 'insertar-clave'
+  | 'buscar-mitad'
+  | 'visitar-profundidad'
   | 'comando-no-valido';
 
 export type Mood = 'ganas' | 'normal' | 'cansado' | 'frustrado';
@@ -37,6 +40,8 @@ export interface Exercise {
   grafo?: GraphData;
   inicio?: string;
   destino?: string;
+  /** Búsqueda binaria: valor que se busca en la avenida ordenada. */
+  objetivo?: number;
   /** Origen del ejercicio: catálogo, variante del LLM, generador local o datos del estudiante. */
   origen?: 'catalogo' | 'llm' | 'generador' | 'propio';
 }
@@ -47,6 +52,7 @@ export type Action =
   | { kind: 'skip' }
   | { kind: 'left' }
   | { kind: 'right' }
-  | { kind: 'visit'; node: string };
+  | { kind: 'visit'; node: string }
+  | { kind: 'found' };
 
 export type ActionKind = Action['kind'];

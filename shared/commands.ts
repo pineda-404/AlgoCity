@@ -67,7 +67,8 @@ export function parseCommand(texto: string, ctx: CommandContext): Command {
   if (has(t, /\b(mas rapido|rapido|acelera)\b/)) return { type: 'faster' };
   if (has(t, /\b(repite|repetir|otra vez|de nuevo que dijiste)\b/)) return { type: 'repeat' };
   if (has(t, /\b(reinicia|reiniciar|empezar de nuevo|empieza de nuevo|desde el inicio)\b/)) return { type: 'restart' };
-  if (has(t, /\b(silencio|callate|calla|para de hablar|deja de hablar)\b/)) return { type: 'silence' };
+  // Parar la voz: frases cortas y explícitas para no confundirlas con preguntas ("¿para qué sirve…?").
+  if (has(t, /\b(silencio|silencia|callate|calla|para de hablar|deja de hablar|para la voz|deten la voz|no hables)\b/) || has(t, /^(ya )?(para|basta|stop|detente|alto|suficiente)( ya| por favor)?$/)) return { type: 'silence' };
   if (has(t, /\b(pido|quiero|dame) (el )?turno\b/)) return { type: 'turn-request' };
   if (has(t, /\b(paso|cedo|suelto) (el )?turno\b/)) return { type: 'turn-pass' };
 
@@ -83,6 +84,7 @@ export function parseCommand(texto: string, ctx: CommandContext): Command {
       const action: Action = nums.length >= 2 ? { kind: 'swap', values: [nums[0], nums[1]] } : { kind: 'swap' };
       return { type: 'action', action };
     }
+    if (a.includes('found') && has(t, /\b(encontr\w*|es este|es ese|aqui esta|lo tengo|es igual)\b/)) return { type: 'action', action: { kind: 'found' } };
     if (a.includes('left') && has(t, /\b(izquierda|izquierdo|izq|menor)\b/)) return { type: 'action', action: { kind: 'left' } };
     if (a.includes('right') && has(t, /\b(derecha|derecho|der|mayor)\b/)) return { type: 'action', action: { kind: 'right' } };
     if (a.includes('visit') && ctx.nodes) {
@@ -110,6 +112,7 @@ export function commandHelp(acciones: ActionKind[], ejemploNodo?: string): { fra
   if (acciones.includes('skip')) lista.push({ frase: 'Avanza', efecto: 'Pasa a la siguiente pareja sin intercambiar', atajo: 'A' });
   if (acciones.includes('left')) lista.push({ frase: 'Izquierda (o "menor")', efecto: 'Elige el lado izquierdo', atajo: '←' });
   if (acciones.includes('right')) lista.push({ frase: 'Derecha (o "mayor")', efecto: 'Elige el lado derecho', atajo: '→' });
+  if (acciones.includes('found')) lista.push({ frase: 'Encontrado (o "es este")', efecto: 'Indica que el edificio del medio es el que buscas', atajo: 'E' });
   if (acciones.includes('visit')) lista.push({ frase: `Visita ${ejemploNodo ?? 'B'}`, efecto: 'Visita o fija esa estación', atajo: 'Clic en la estación' });
   lista.push(
     { frase: 'Retrocede el tiempo (o "retrocede 2")', efecto: 'Deshace uno o varios pasos', atajo: 'Z' },
@@ -119,7 +122,7 @@ export function commandHelp(acciones: ActionKind[], ejemploNodo?: string): { fra
     { frase: 'Más lento / más rápido', efecto: 'Cambia la velocidad de la narración' },
     { frase: 'Estoy frustrado / cansado / con ganas', efecto: 'Ajusta el tono y el ritmo del asistente' },
     { frase: 'Reinicia', efecto: 'Empieza el ejercicio desde cero' },
-    { frase: 'Silencio', efecto: 'Detiene la narración' },
+    { frase: 'Silencio / para / basta', efecto: 'Corta la narración en ese momento', atajo: 'S' },
   );
   return lista;
 }

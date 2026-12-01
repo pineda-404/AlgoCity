@@ -112,3 +112,51 @@ describe('datos propios del estudiante', () => {
     expect(parseCustom('dijkstra', 'A B').ok).toBe(false);
   });
 });
+
+describe('algoritmos nuevos (entrega final)', () => {
+  it('insertion: la clave camina a la izquierda y se detiene a tiempo', () => {
+    const e = CATALOGO.find((x) => x.id === 'e14')!; // [5, 2, 4, 6, 1]
+    const s = ENGINES.insertion.init(e);
+    expect(ENGINES.insertion.step(s, { kind: 'skip' }).error).toBe('insertar-clave'); // 5 > 2: debe intercambiar
+    const r = ENGINES.insertion.step(s, { kind: 'swap' });
+    expect(r.ok).toBe(true);
+    expect((r.state as { a: number[] }).a).toEqual([2, 5, 4, 6, 1]);
+  });
+  it('insertion: intercambiar cuando el vecino ya es menor es error', () => {
+    const e: Exercise = { id: 't', algoritmo: 'insertion', titulo: '', metafora: '', nivel: 'basico', datos: [1, 3, 2] };
+    const s = ENGINES.insertion.init(e);
+    expect(ENGINES.insertion.step(s, { kind: 'swap' }).error).toBe('insertar-clave');
+  });
+  it('binary: encuentra 23 y rechaza la mitad equivocada', () => {
+    const e = CATALOGO.find((x) => x.id === 'e16')!; // medio = 17, objetivo 23
+    const s = ENGINES.binary.init(e);
+    expect(ENGINES.binary.step(s, { kind: 'left' }).error).toBe('buscar-mitad');
+    expect(ENGINES.binary.step(s, { kind: 'found' }).error).toBe('buscar-mitad');
+    let t = s;
+    for (const a of solve(ENGINES.binary, s)) t = ENGINES.binary.step(t, a).state;
+    expect((t as { found: number }).found).toBe(4);
+  });
+  it('binary: un valor ausente termina con el tramo vacío', () => {
+    const e = CATALOGO.find((x) => x.id === 'e17')!; // 45 no está
+    let s = ENGINES.binary.init(e);
+    for (const a of solve(ENGINES.binary, s)) s = ENGINES.binary.step(s, a).state;
+    expect(ENGINES.binary.done(s)).toBe(true);
+    expect((s as { found: number | null }).found).toBeNull();
+  });
+  it('binary: los datos propios se ordenan y necesitan objetivo', () => {
+    const r = parseCustom('binary', '9 3 7 1', '7');
+    expect(r.exercise?.datos).toEqual([1, 3, 7, 9]);
+    expect(r.exercise?.objetivo).toBe(7);
+    expect(parseCustom('binary', '9 3 7 1').ok).toBe(false);
+  });
+  it('dfs: empieza en el inicio, profundiza y regresa', () => {
+    const e = CATALOGO.find((x) => x.id === 'e19')!;
+    let s = ENGINES.dfs.init(e) as GraphState;
+    expect(ENGINES.dfs.step(s, { kind: 'visit', node: 'CTIC' }).error).toBe('visitar-profundidad');
+    s = ENGINES.dfs.step(s, { kind: 'visit', node: 'Puerta 3' }).state as GraphState;
+    expect(ENGINES.dfs.step(s, { kind: 'visit', node: 'CTIC' }).error).toBe('visitar-profundidad'); // no es vecina
+    for (const a of solve(ENGINES.dfs, s)) s = ENGINES.dfs.step(s, a).state as GraphState;
+    expect(s.order).toHaveLength(6);
+    expect(s.queue).toHaveLength(0);
+  });
+});

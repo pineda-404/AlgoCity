@@ -177,6 +177,19 @@ export class OpenAICompatibleProvider extends PromptedProvider {
   }
 }
 
+/** Regla de decisión de cada algoritmo: responde "¿por qué?" aunque no haya error (Lab 13, recomendación 4). */
+const REGLA: Record<AlgorithmId, string> = {
+  bubble: 'En Bubble Sort se intercambian dos vecinos solo si el de la izquierda es más alto (A[j] > A[j+1]).',
+  insertion: 'En Insertion Sort la clave sigue caminando a la izquierda mientras su vecino izquierdo sea más alto.',
+  merge: 'Al fusionar, entra primero el más bajo de los dos frentes, porque cada barrio ya está ordenado.',
+  quick: 'En Quick Sort cada edificio se compara con el pivote: los menores o iguales van a la izquierda.',
+  binary: 'En la búsqueda binaria se compara el objetivo con el edificio del medio y se descarta la mitad donde no puede estar.',
+  bst: 'En un BST los valores menores giran a la izquierda en cada cruce y los mayores o iguales a la derecha.',
+  bfs: 'BFS visita primero la estación que está al frente de la cola: así termina un nivel antes de pasar al siguiente.',
+  dfs: 'DFS avanza siempre a una vecina sin visitar de la estación actual y solo regresa cuando no hay salida.',
+  dijkstra: 'Dijkstra fija la estación sin fijar con menor tiempo conocido: ningún camino por otra estación puede mejorarlo.',
+};
+
 /** Último eslabón: textos predefinidos, siempre disponible y sin red (RF-22). */
 export class CannedProvider implements LLMProvider {
   readonly name = 'canned';
@@ -200,13 +213,18 @@ export class CannedProvider implements LLMProvider {
   async ask(question: string, step: StepEvent | null) {
     const q = question.toLowerCase();
     if (!step) return 'Ahora mismo respondo sin conexión al modelo de lenguaje. Elige un algoritmo en el catálogo y te guío paso a paso.';
-    if (/por ?qu[eé]/.test(q) && step.why) return `${step.why}`;
+    if (/por ?qu[eé]/.test(q)) return step.why ? `${step.why}` : `${REGLA[step.algorithm]} ${step.question}`;
     if (/pivote/.test(q)) return 'El pivote es el valor de referencia: los menores o iguales quedan a su izquierda y los mayores a su derecha. Aquí el pivote es el último edificio del tramo.';
     if (/frente|fusion|merge/.test(q)) return 'Cada barrio ya está ordenado, así que su edificio del frente es el más bajo de ese barrio. Por eso el más bajo de todos los que faltan tiene que ser uno de los dos frentes: basta compararlos.';
+    if (/pila/.test(q)) return 'En DFS la pila guarda el camino del explorador: siempre se avanza desde la cima y, si no hay vecinas nuevas, se desapila para regresar.';
+    if (/medio|mitad/.test(q)) return 'En la búsqueda binaria el medio es (bajo + alto) / 2. Si el objetivo es menor que A[medio] se descarta la mitad derecha; si es mayor, la izquierda.';
     if (/cola/.test(q)) return 'En BFS la cola guarda las estaciones descubiertas en el orden en que se descubrieron; siempre se visita primero la que llegó antes.';
     if (/complejidad|big ?o|eficien/.test(q)) {
       return {
         bubble: 'Bubble Sort hace O(n²) comparaciones en el peor caso y O(n) si ya está ordenado (gracias a la parada temprana).',
+        insertion: 'Insertion Sort hace O(n²) en el peor caso, pero O(n) si la avenida ya está casi ordenada: por eso se usa en arreglos pequeños.',
+        binary: 'La búsqueda binaria hace O(log n) consultas: cada paso descarta la mitad. Con 1000 edificios bastan unas 10.',
+        dfs: 'DFS cuesta O(V + E), igual que BFS, pero usa una pila (o recursión) en lugar de una cola.',
         merge: 'Merge Sort siempre hace O(n log n) comparaciones, pero usa memoria extra O(n) para la nueva avenida.',
         quick: 'Quick Sort hace O(n log n) en promedio y O(n²) en el peor caso, cuando el pivote siempre queda en un extremo.',
         bst: 'Insertar en un BST cuesta O(altura): O(log n) si está balanceado y O(n) si crece como una sola avenida.',
@@ -220,6 +238,9 @@ export class CannedProvider implements LLMProvider {
   async reflect(recap: SessionRecap) {
     const pregunta: Record<AlgorithmId, string> = {
       bubble: '¿Por qué después de la primera pasada el edificio más alto ya está al final?',
+      insertion: '¿Por qué Insertion Sort es muy rápido cuando la avenida ya está casi ordenada?',
+      binary: '¿Qué pasaría si la avenida no estuviera ordenada? ¿Seguiría funcionando la búsqueda binaria?',
+      dfs: '¿En qué se diferencia el orden de visita de DFS del de BFS en esta misma red?',
       merge: '¿Por qué basta con mirar el frente de cada barrio al fusionar?',
       quick: '¿Qué pasaría si el pivote fuera siempre el edificio más alto del tramo?',
       bst: '¿Cómo quedaría el árbol si insertaras los valores ya ordenados?',

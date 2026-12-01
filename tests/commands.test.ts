@@ -50,3 +50,16 @@ describe('estaciones con nombres de una letra', () => {
     expect(parseCommand('hola', ctx).type).toBe('unknown');
   });
 });
+
+describe('parar la voz y "encontrado"', () => {
+  const ctx = { acciones: ['left', 'right', 'found'] as const };
+  it('frases cortas paran la voz', () => {
+    for (const f of ['para', 'basta', 'silencio', 'deja de hablar', 'stop', 'ya basta']) expect(parseCommand(f, { acciones: [...ctx.acciones] }).type).toBe('silence');
+  });
+  it('"¿para qué sirve el pivote?" sigue siendo una pregunta', () => {
+    expect(parseCommand('¿para qué sirve el pivote?', { acciones: [...ctx.acciones] }).type).toBe('ask');
+  });
+  it('"lo encontré" es la acción found', () => {
+    expect(parseCommand('lo encontré', { acciones: [...ctx.acciones] })).toEqual({ type: 'action', action: { kind: 'found' } });
+  });
+});

@@ -46,6 +46,43 @@
     ]
   },
   {
+    "id": "e14",
+    "algoritmo": "insertion",
+    "titulo": "Edificios que llegan uno a uno",
+    "metafora": "Cada edificio nuevo camina hacia la izquierda hasta quedar detrás de uno más bajo.",
+    "nivel": "basico",
+    "datos": [
+      5,
+      2,
+      4,
+      6,
+      1
+    ]
+  },
+  {
+    "id": "e15",
+    "algoritmo": "insertion",
+    "titulo": "Bibliotecas UNI por aforo",
+    "metafora": "Bibliotecas de facultad que se acomodan una a una según sus lugares libres.",
+    "nivel": "intermedio",
+    "datos": [
+      7,
+      3,
+      8,
+      5,
+      2,
+      6
+    ],
+    "etiquetas": [
+      "Bib. FC",
+      "Bib. FIIS",
+      "Bib. FIC",
+      "Bib. FIEE",
+      "Bib. Central",
+      "Bib. FIM"
+    ]
+  },
+  {
     "id": "e09",
     "algoritmo": "merge",
     "titulo": "Cuatro casas",
@@ -103,6 +140,42 @@
       50,
       70
     ]
+  },
+  {
+    "id": "e16",
+    "algoritmo": "binary",
+    "titulo": "Buscar el edificio de 23 pisos",
+    "metafora": "Una avenida ya ordenada por altura: encuentra el de 23 pisos mirando siempre el del medio.",
+    "nivel": "basico",
+    "datos": [
+      3,
+      8,
+      12,
+      17,
+      23,
+      31,
+      40
+    ],
+    "objetivo": 23
+  },
+  {
+    "id": "e17",
+    "algoritmo": "binary",
+    "titulo": "Laboratorio con 45 lugares",
+    "metafora": "Laboratorios del CTIC ordenados por capacidad: ¿hay alguno con exactamente 45 lugares?",
+    "nivel": "intermedio",
+    "datos": [
+      10,
+      18,
+      24,
+      30,
+      36,
+      42,
+      50,
+      56,
+      64
+    ],
+    "objetivo": 45
   },
   {
     "id": "e05",
@@ -280,6 +353,146 @@
     },
     "inicio": "Puerta 3",
     "destino": "CTIC"
+  },
+  {
+    "id": "e18",
+    "algoritmo": "dfs",
+    "titulo": "Explorador del metro",
+    "metafora": "Recorre la red en profundidad: sigue por un túnel nuevo hasta no tener salida y luego regresa.",
+    "nivel": "intermedio",
+    "grafo": {
+      "nodos": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "aristas": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "A",
+          "C"
+        ],
+        [
+          "B",
+          "D"
+        ],
+        [
+          "C",
+          "D"
+        ],
+        [
+          "D",
+          "E"
+        ],
+        [
+          "C",
+          "F"
+        ]
+      ],
+      "coords": {
+        "A": [
+          12,
+          50
+        ],
+        "B": [
+          35,
+          22
+        ],
+        "C": [
+          35,
+          78
+        ],
+        "D": [
+          60,
+          50
+        ],
+        "E": [
+          88,
+          50
+        ],
+        "F": [
+          62,
+          88
+        ]
+      }
+    },
+    "inicio": "A"
+  },
+  {
+    "id": "e19",
+    "algoritmo": "dfs",
+    "titulo": "Campus UNI en profundidad",
+    "metafora": "Mapa esquemático del campus UNI: explora desde la Puerta 3 pabellón por pabellón.",
+    "nivel": "avanzado",
+    "grafo": {
+      "nodos": [
+        "Puerta 3",
+        "Pab. Central",
+        "Biblioteca",
+        "Pab. R (FC)",
+        "Comedor",
+        "CTIC"
+      ],
+      "aristas": [
+        [
+          "Puerta 3",
+          "Pab. Central"
+        ],
+        [
+          "Puerta 3",
+          "Biblioteca"
+        ],
+        [
+          "Pab. Central",
+          "Pab. R (FC)"
+        ],
+        [
+          "Biblioteca",
+          "Pab. R (FC)"
+        ],
+        [
+          "Biblioteca",
+          "Comedor"
+        ],
+        [
+          "Comedor",
+          "CTIC"
+        ]
+      ],
+      "coords": {
+        "Puerta 3": [
+          10,
+          78
+        ],
+        "Pab. Central": [
+          38,
+          42
+        ],
+        "Biblioteca": [
+          40,
+          82
+        ],
+        "Pab. R (FC)": [
+          70,
+          22
+        ],
+        "Comedor": [
+          68,
+          70
+        ],
+        "CTIC": [
+          90,
+          48
+        ]
+      }
+    },
+    "inicio": "Puerta 3"
   },
   {
     "id": "e13",

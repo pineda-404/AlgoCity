@@ -23,7 +23,8 @@ describe('perfil adaptativo (RF-13, RF-14, RF-15)', () => {
   });
   it('sin errores recomienda el siguiente algoritmo del recorrido', () => {
     const p = recordSession(newProfile('Ana'), sesion({})).profile;
-    expect(recommend(p).algoritmo).toBe('merge');
+    // Tras Bubble Sort, el recorrido sigue con Insertion Sort (misma escena, misma mecánica).
+    expect(recommend(p).algoritmo).toBe('insertion');
   });
   it('otorga insignias una sola vez', () => {
     const r1 = recordSession(newProfile('Ana'), sesion({}));

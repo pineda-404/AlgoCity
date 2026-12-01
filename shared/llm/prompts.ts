@@ -58,7 +58,9 @@ export function buildPrompt(kind: PromptKind, d: Any): string {
       const r = d.req;
       const forma = r.algorithm === 'bst'
         ? '{"titulo": string, "metafora": string, "inserciones": number[] (6 a 10 enteros distintos entre 1 y 99)}'
-        : r.algorithm === 'bfs' || r.algorithm === 'dijkstra'
+        : r.algorithm === 'binary'
+          ? '{"titulo": string, "metafora": string, "datos": number[] (6 a 10 enteros distintos entre 1 y 99, ordenados de menor a mayor), "objetivo": number}'
+        : r.algorithm === 'bfs' || r.algorithm === 'dfs' || r.algorithm === 'dijkstra'
           ? `{"titulo": string, "metafora": string, "grafo": {"nodos": string[] (4 a 8 letras), "aristas": [[u, v${r.algorithm === 'dijkstra' ? ', minutos (1-9)' : ''}], ...] (grafo conexo)}, "inicio": string, "destino": string}`
           : '{"titulo": string, "metafora": string, "datos": number[] (5 a 9 enteros entre 1 y 99)}';
       return `Crea un ejercicio de ${r.algorithm} de nivel ${r.level} con una metáfora urbana breve. Debe entrenar especialmente estos errores del estudiante: ${r.weakSpots.join(', ') || 'ninguno en particular'} (por ejemplo, valores parecidos o repetidos si falla al comparar, o empates de distancia si falla al elegir estaciones).\nResponde SOLO con JSON con esta forma: ${forma}`;

@@ -192,6 +192,110 @@ export const bfs: Engine<GraphState> = {
   },
 };
 
+// ---------------------------------------------------------------- DFS
+
+/** Vecinas sin visitar de la cima de la pila (DFS). */
+function pendientesDe(s: GraphState, u: string): string[] {
+  return s.adj[u].map((x) => x.to).filter((v) => !s.order.includes(v));
+}
+
+/** En DFS la cola de GraphState funciona como pila: el último elemento es la cima. */
+const cima = (s: GraphState) => s.queue[s.queue.length - 1];
+
+export const dfs: Engine<GraphState> = {
+  id: 'dfs',
+  nombre: 'DFS (búsqueda en profundidad)',
+  escena: 'Un explorador recorre la red de metro: avanza siempre a una estación nueva y solo regresa cuando ya no tiene salida.',
+  pseudocodigo: [
+    'pila ← [inicio]; visitar inicio',
+    'mientras la pila no esté vacía',
+    '  u ← cima de la pila',
+    '  si u tiene un vecino v sin visitar',
+    '    visitar v; apilar v',
+    '  si no: desapilar u   // regresar',
+    'devolver orden de visita',
+  ],
+  acciones: ['visit'],
+
+  init(ex) {
+    const s = initGraph(ex);
+    s.queue = [];
+    return s;
+  },
+  done: (s) => s.done,
+
+  expected(s) {
+    if (s.done) return [];
+    if (!s.order.length) return [{ kind: 'visit', node: s.start }];
+    const u = cima(s);
+    return u ? pendientesDe(s, u).map((node) => ({ kind: 'visit' as const, node })) : [];
+  },
+
+  step(s, a) {
+    const e = visitError(s, a);
+    if (e) return e;
+    const x = (a as { node: string }).node;
+    if (s.order.includes(x)) {
+      return { ok: false, state: s, error: 'visitar-profundidad', message: `Embotellamiento: ${x} ya fue visitada.`, why: 'DFS marca cada estación al visitarla y nunca entra dos veces a la misma.' };
+    }
+    if (!s.order.length && x !== s.start) {
+      return { ok: false, state: s, error: 'visitar-profundidad', message: 'Embotellamiento: el recorrido empieza en la estación de inicio.', why: `DFS siempre parte de ${s.start}.` };
+    }
+    const u = cima(s);
+    if (u && !pendientesDe(s, u).includes(x)) {
+      const opciones = pendientesDe(s, u);
+      return {
+        ok: false, state: s, error: 'visitar-profundidad', message: `Embotellamiento: ${x} no es vecina de ${u}.`,
+        why: `El explorador está en ${u} (la cima de la pila) y solo puede avanzar a una vecina sin visitar: ${opciones.join(', ')}. DFS profundiza antes de saltar a otra rama.`,
+      };
+    }
+    const n = clone(s);
+    n.comps++;
+    n.order.push(x);
+    n.last = x;
+    if (u) {
+      n.parent[x] = u;
+      n.dist[x] = (n.dist[u] ?? 0) + 1;
+    }
+    n.queue.push(x);
+    // Regresa (desapila) mientras la cima no tenga salidas nuevas.
+    const regresos: string[] = [];
+    while (n.queue.length && pendientesDe(n, cima(n)).length === 0) regresos.push(n.queue.pop()!);
+    if (!n.queue.length) n.done = true;
+    let message = `Bien: visitas ${x} (profundidad ${n.dist[x] ?? 0}).`;
+    if (regresos.length && !n.done) message += ` ${regresos.join(', ')} no tiene${regresos.length > 1 ? 'n' : ''} salidas nuevas: el explorador regresa a ${cima(n)}.`;
+    return { ok: true, state: n, message };
+  },
+
+  line: (s) => (s.done ? 6 : !s.order.length ? 0 : 3),
+  focus: (s) => ({ nodes: s.done ? [] : s.order.length ? pendientesDe(s, cima(s)) : [s.start] }),
+
+  intro(s) {
+    if (s.done) return 'El explorador recorrió todo lo alcanzable.';
+    if (!s.order.length) return `El explorador está en la entrada. Visita la estación de inicio: ${s.start}.`;
+    const u = cima(s);
+    return `Estás en ${u}. Pila: [${s.queue.join(', ')}]. ¿A qué vecina sin visitar avanzas?`;
+  },
+
+  describe(s) {
+    return `DFS desde ${s.start}. Visitadas en orden: [${s.order.join(', ')}]. Pila (cima al final): [${s.queue.join(', ')}].`;
+  },
+
+  hints(s) {
+    const u = cima(s) ?? s.start;
+    const ops = s.order.length ? pendientesDe(s, u) : [s.start];
+    return [
+      'DFS es como explorar un laberinto: sigue por un pasillo nuevo mientras puedas y regresa solo cuando no haya salida.',
+      `Estás en ${u}. ¿Cuáles de sus vecinas todavía no visitaste?`,
+      `Ejemplo: si en A las vecinas sin visitar son B y C, avanzas a B y desde B sigues profundizando antes de volver por C. Aquí puedes decir "visita ${ops[0] ?? ''}".`,
+    ];
+  },
+
+  final(s) {
+    return `¡Exploración completa! Orden de visita en profundidad: ${s.order.join(' → ')}.`;
+  },
+};
+
 // ---------------------------------------------------------------- Dijkstra
 
 function minPendiente(s: GraphState): number | null {
