@@ -10,19 +10,19 @@ Proyecto del curso **CC451-A Interacción Humano-Computador**, Universidad Nacio
 
 | Para | Qué hace |
 |---|---|
-| **Estudiantes de cursos de algoritmos** | Practicar los 6 algoritmos clásicos paso a paso, con explicación de cada error, pistas en 3 niveles y **modo examen** con nota vigesimal antes de una práctica calificada. |
+| **Estudiantes de cursos de algoritmos** | Practicar 9 algoritmos clásicos paso a paso (ordenamiento, búsqueda, árboles y grafos), con explicación de cada error, pistas en 3 niveles y **modo examen** con nota vigesimal antes de una práctica calificada. |
 | **Su propia tarea** | Ingresar **sus propios datos** (el arreglo o el grafo de su práctica) y resolverlos en la ciudad. |
 | **Aprendizaje adaptativo** | El perfil recuerda en qué tipo de paso se equivoca y la IA genera **variantes enfocadas en esos errores**. |
 | **Docentes** | Crear una **sala de clase**, compartir el código y ver en vivo el progreso, quién necesita ayuda y los errores más frecuentes del grupo. |
 | **Accesibilidad** | Todo se puede hacer por voz, teclado, botones o texto; narración por voz, alto contraste, texto ampliable, modo calma. |
 
-## Estado actual (PC03)
+## Estado actual (entrega final)
 
-Prototipo funcional: **11 pantallas** y **los 6 algoritmos** funcionando de punta a punta, con voz, LLM con respaldo, perfil adaptativo, salas en tiempo real y PWA instalable. El detalle por historia de usuario, con enlaces al código y capturas, está en **[`docs/avance-PC03.md`](docs/avance-PC03.md)**.
+Versión 1.0: **11 pantallas** y **9 algoritmos** funcionando de punta a punta (Bubble, Insertion, Merge y Quick Sort, búsqueda binaria, BST, BFS, DFS y Dijkstra), con voz que se puede **parar en cualquier momento**, LLM con respaldo, perfil adaptativo, salas en tiempo real, PWA instalable, mejoras de la evaluación de usabilidad del Laboratorio 13 y diseño adaptado a celular. Los cambios de esta entrega están en **[`docs/cambios-entrega-final.md`](docs/cambios-entrega-final.md)**; el avance anterior, en [`docs/avance-PC03.md`](docs/avance-PC03.md).
 
 | Requisito del curso | Cómo se cumple | Código |
 |---|---|---|
-| Interfaces de voz | Reconocimiento con la Web Speech API (gratis, sin API key) y respaldo con Whisper en el servidor; narración con `speechSynthesis`. Confirmación cuando la confianza es menor a 0,7. | [`web/src/voice/voice.ts`](web/src/voice/voice.ts), [`shared/commands.ts`](shared/commands.ts) |
+| Interfaces de voz | Reconocimiento con la Web Speech API (gratis, sin API key) y respaldo con Whisper en el servidor; narración con `speechSynthesis`. Confirmación cuando la confianza es menor a 0,7. La narración se corta al instante con el botón **Parar voz**, la tecla `S` o diciendo “para”. | [`web/src/voice/voice.ts`](web/src/voice/voice.ts), [`shared/commands.ts`](shared/commands.ts) |
 | LLM con capa de abstracción | `LLMProvider` con cadena remoto (cualquier API compatible con OpenAI: OpenAI, Groq, Gemini…) → local (Ollama) → textos predefinidos. Cambio de proveedor solo por `.env`; conmuta si tarda más de 3 s. | [`shared/llm/LLMProvider.ts`](shared/llm/LLMProvider.ts), [`server/llm.ts`](server/llm.ts) |
 | PWA | Manifest, service worker (Workbox) e instalación; todos los ejercicios funcionan sin conexión. | [`vite.config.ts`](vite.config.ts) |
 | Personalización continua | Perfil persistente con preferencias, ritmo, errores por tipo, dominio por algoritmo y emociones **declaradas** e **inferidas** (2 errores seguidos, pausas largas, rachas). Recomienda el siguiente reto. | [`shared/profile.ts`](shared/profile.ts) |
@@ -74,26 +74,27 @@ El indicador de la barra superior muestra “IA conectada” cuando hay un model
 
 - **Chrome, Edge y Safari:** Web Speech API, sin configuración.
 - **Firefox u otros navegadores sin Web Speech API:** configura `STT_API_KEY` (Whisper vía OpenAI o Groq) en `.env` y elige “Whisper en el servidor” en Preferencias.
-- **Sin micrófono:** todo funciona con texto, botones y atajos de teclado (`I`, `A`, `←`, `→`, `Z`, `P`, `R`, `?`, `M`).
+- **Sin micrófono:** todo funciona con texto, botones y atajos de teclado (`I`, `A`, `←`, `→`, `E`, `Z`, `P`, `R`, `S`, `?`, `M`).
+- **Parar la voz:** mientras el Arquitecto Jefe habla aparece arriba el botón **Parar voz**; también funcionan la tecla `S` y los comandos “para”, “basta” o “silencio”. El botón **Narración: sí/no** del mando la apaga o la vuelve a encender.
 
 ## Cómo probarlo (guion de demostración)
 
 1. En la bienvenida, **“Empezar”** como invitado y ajusta tus preferencias, o usa **“Probar con un perfil simulado”** (por ejemplo, Lucía Quispe, que falla al decidir intercambios).
 2. En **Mi ciudad**, indica cómo llegas y pulsa **Empezar** en el reto recomendado.
 3. Di o escribe **“intercambia”** cuando no corresponde → aparece el **embotellamiento** con la explicación. Di **“retrocede el tiempo”** y **“dame una pista”** (3 niveles).
-4. Pregunta **“¿por qué?”** al Arquitecto Jefe, o di **“estoy frustrado”** para ver cómo cambia el tono y se ofrece el modo calma.
+4. Pregunta **“¿por qué?”** al Arquitecto Jefe, o di **“estoy frustrado”** para ver cómo cambia el tono y se ofrece el modo calma. Mientras habla, pulsa **Parar voz** (o `S`) para cortarlo.
 5. Termina el ejercicio → **resumen** con reflexión, ánimo al cerrar e insignias. Prueba **“Variante enfocada en mis errores”**.
-6. En **Algoritmos**, usa **“Usar mis datos”** con un arreglo o grafo propio, o activa el **modo examen**.
+6. En **Algoritmos**, prueba los nuevos: **Insertion Sort**, **Búsqueda binaria** (“izquierda”, “derecha”, “encontrado”) y **DFS** sobre el campus UNI. Usa **“Usar mis datos”** con un arreglo o grafo propio, o activa el **modo examen**.
 7. En **Salas**, crea una sala cooperativa y ábrela en otra ventana con otro perfil: turnos con **“pido turno”** / **“paso el turno”**.
 8. Entra con el perfil simulado **Carmen Ramírez (docente)** para ver el **panel docente** de la clase `CLS-2026`.
 
 ## Pruebas
 
 ```bash
-npm test            # 56 pruebas: motores, intérprete de comandos, perfil adaptativo y respaldo del LLM
+npm test            # 74 pruebas: motores, intérprete de comandos, perfil adaptativo y respaldo del LLM
 npm run typecheck
 npm run build && npm start
-npm run capturas    # recorrido de punta a punta en Chrome: resuelve los 6 algoritmos y genera docs/img/pc03
+npm run capturas    # recorrido de punta a punta en Chrome: resuelve los 9 algoritmos y genera docs/img/pc03
 ```
 
 `npm run capturas` necesita Chrome instalado (`CHROME_PATH=/ruta/a/chrome` si no está en `/usr/bin/google-chrome`).
@@ -102,7 +103,7 @@ npm run capturas    # recorrido de punta a punta en Chrome: resuelve los 6 algor
 
 ```
 shared/            Lógica común a la PWA y al servidor
-  engines/         Motores deterministas de los 6 algoritmos (validan cada paso)
+  engines/         Motores deterministas de los 9 algoritmos (validan cada paso)
   llm/             Capa LLMProvider (remoto, local, predefinido) y prompts del Arquitecto Jefe
   commands.ts      Intérprete de comandos de voz y texto
   profile.ts       Perfil adaptativo: ánimo inferido, recomendación, insignias
@@ -110,10 +111,10 @@ shared/            Lógica común a la PWA y al servidor
 server/            Express + Socket.IO: API del LLM, transcripción y salas
 web/src/           PWA en React + TypeScript
   city/            Escenas SVG: avenida de edificios, sistema de avenidas, red de metro
-  voice/           Proveedores de voz (Web Speech API, Whisper) y narración
+  voice/           Proveedores de voz (Web Speech API, Whisper) y narración que se puede parar
   screens/         Pantallas P01–P11
 data/mock/         Datos simulados
-docs/              Informe PC02, avance PC03, arquitectura C4 y capturas
+docs/              Informe PC02, avance PC03, cambios de la entrega final, arquitectura C4 y capturas
 prototipo/         Prototipo navegable de la PC02 (referencia histórica)
 ```
 
@@ -122,7 +123,7 @@ prototipo/         Prototipo navegable de la PC02 (referencia histórica)
 | Archivo | Contenido | Dónde se usa |
 |---|---|---|
 | `data/mock/usuarios.json` | 6 perfiles (novato, avanzado, baja visión, dificultad del habla, TDAH, docente) | “Probar con un perfil simulado” y participantes de las salas de demostración |
-| `data/mock/ejercicios.json` | 13 ejercicios de los 6 algoritmos, incluidos 2 mapas esquemáticos del campus UNI | Catálogo |
+| `data/mock/ejercicios.json` | 19 ejercicios de los 9 algoritmos, incluidos 3 mapas esquemáticos del campus UNI | Catálogo |
 | `data/mock/salas.json` | Salas `URB-4821` (cooperativa), `CLS-2026` (clase) y `DUE-7730` (duelo) | Se crean al iniciar el servidor |
 | `data/mock/sesiones.json` | Sesiones con pasos, errores, pistas y emociones | Historial de los perfiles simulados |
 

@@ -1,6 +1,6 @@
 /**
  * Prueba de punta a punta + capturas para el informe (docs/img/pc03).
- * Recorre la app real en Chrome: resuelve los 6 algoritmos con comandos de texto
+ * Recorre la app real en Chrome: resuelve los 9 algoritmos con comandos de texto
  * (los mismos que se dicen por voz), prueba errores, pistas, salas y panel docente.
  *
  *   npm run build && npm start          # en otra terminal
@@ -17,6 +17,8 @@ const errores: string[] = [];
 
 async function nueva(b: Awaited<ReturnType<typeof chromium.launch>>, w = 1366, h = 900) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  // La guía rápida se muestra solo la primera vez: en el recorrido automático se da por vista.
+  await ctx.addInitScript(() => localStorage.setItem('algocity.guia.v1', 'si'));
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`));
   p.on('console', (m) => m.type() === 'error' && !m.text().includes('favicon') && errores.push(`console: ${m.text()}`));
@@ -62,7 +64,7 @@ async function main() {
   await shot(p, 'P04_catalogo', true);
 
   // Resuelve un ejercicio de cada algoritmo desde la interfaz.
-  const ids = ['e01', 'e09', 'e10', 'e05', 'e12', 'e07'];
+  const ids = ['e01', 'e14', 'e09', 'e10', 'e16', 'e05', 'e12', 'e19', 'e07'];
   for (const id of ids) {
     const ex = CATALOGO.find((e) => e.id === id)!;
     const eng = ENGINES[ex.algoritmo];
@@ -72,7 +74,7 @@ async function main() {
     await p.waitForSelector('#cmd-texto');
     const acciones = solve(eng, eng.init(ex));
     // Un error a propósito al inicio para mostrar el "embotellamiento"
-    const malo = { swap: 'avanza', skip: 'intercambia', left: 'derecha', right: 'izquierda', visit: 'visita ' + (ex.grafo?.nodos.at(-1) ?? '') }[acciones[0].kind];
+    const malo = { swap: 'avanza', skip: 'intercambia', left: 'derecha', right: 'izquierda', found: 'izquierda', visit: 'visita ' + (ex.grafo?.nodos.at(-1) ?? '') }[acciones[0].kind];
     await comando(p, malo);
     if (id === 'e01') await shot(p, 'P05_bubble_error');
     if (id === 'e07') await shot(p, 'P05_dijkstra_error');
