@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Exercise } from '@shared/types';
 import { ES_GRAFO, etiquetaNodo, type GraphState, type TraversalState } from '@shared/engines';
 import { useNarrow } from '../city/useNarrow';
@@ -31,6 +31,14 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
   const angosto = useNarrow(980);
   const [guia, setGuia] = useState(() => !guiaVista());
   const ultimo = [...p.msgs].reverse().find((m) => m.kind !== 'tu' && m.kind !== 'pensando');
+  // Baja al último mensaje solo cuando cambia la lista (antes se hacía en cada render y forzaba
+  // un recálculo de diseño de toda la página: Lighthouse lo marcaba como "forced reflow").
+  const mensajesRef = useRef<HTMLDivElement>(null);
+  const ultimoMsg = p.msgs[p.msgs.length - 1];
+  useEffect(() => {
+    const el = mensajesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [p.msgs.length, ultimoMsg?.text]);
   const arbol = exercise.algoritmo === 'traversal';
   const ops = eng.opciones?.(state) ?? null;
   const pendientes = grafo
@@ -172,7 +180,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
               <div className="tenue" style={{ fontSize: '.85rem' }}>Tono {p.tono === 'calmo' ? 'calmado' : p.tono === 'entusiasta' ? 'entusiasta' : 'neutral'}</div>
             </div>
           </div>
-          <div className="mensajes" role="log" aria-live="polite" aria-label="Mensajes del asistente" ref={(el) => el && (el.scrollTop = el.scrollHeight)}>
+          <div className="mensajes" role="log" aria-live="polite" aria-label="Mensajes del asistente" ref={mensajesRef}>
             {p.msgs.map((m) => (
               <div key={m.id} className={`msg ${m.kind}`}>
                 <small>{m.who}</small>

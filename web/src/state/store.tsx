@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { huella, subirPerfil, type EstadoSync } from './sync';
+import { cerrarSesionServidor, ErrorCuenta, guardarToken, huella, leerToken, subirPerfil, type EstadoSync } from './sync';
 import { DEFAULT_PREFS, newProfile, type Profile, type SessionSummary } from '@shared/profile';
 import type { LearnerProfile } from '@shared/llm/LLMProvider';
 import type { ErrorType, Mood } from '@shared/types';
@@ -8,8 +8,8 @@ import sesiones from '../../../data/mock/sesiones.json';
 import { CATALOGO } from '@shared/exercises';
 
 /**
- * Perfil persistente (RF-13): se guarda en el dispositivo y, además, en la base de datos del
- * servidor (ver sync.ts y server/db.ts). No se guarda audio nunca (RNF-07).
+ * Perfil persistente (RF-13): se guarda en el dispositivo y, con la sesión iniciada, también en
+ * la base de datos del servidor (ver sync.ts y server/db.ts). No se guarda audio nunca (RNF-07).
  */
 const KEY = 'algocity.perfil.v1';
 
@@ -41,6 +41,14 @@ interface Store {
   sync: EstadoSync;
   /** Sube ya los cambios pendientes (por ejemplo, antes de cerrar sesión). */
   guardarAhora: () => Promise<boolean>;
+  /** ¿Hay una sesión iniciada con usuario y contraseña? */
+  conSesion: boolean;
+  /** Entra con la cuenta que devolvió el servidor (al crearla o al iniciar sesión). */
+  entrar: (token: string, perfil: Profile, guardado?: string, pendiente?: boolean) => void;
+  /** Cambia el token (al cambiar la contraseña el servidor entrega uno nuevo). */
+  renovarToken: (token: string) => void;
+  /** Cierra la sesión: invalida el token en el servidor y borra el perfil de este dispositivo. */
+  salir: () => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -74,7 +82,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     root.dataset.movimiento = prefs.reducirMovimiento ? 'reducido' : '';
   }, [profile?.prefs]);
 
-  // ---------------------------------------------------------- copia en el servidor
+  // ---------------------------------------------------------- cuenta y copia en el servidor
+  const [token, setTokenState] = useState<string | null>(leerToken);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const setToken = useCallback((t: string | null) => {
+    tokenRef.current = t;
+    setTokenState(t);
+    guardarToken(t);
+  }, []);
+
   const [sync, setSync] = useState<EstadoSync>({ estado: 'pendiente' });
   const subida = useRef<{ huella: string; id: string } | null>(null);
   const enCurso = useRef<Promise<boolean> | null>(null);
@@ -84,30 +101,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const guardarAhora = useCallback(async (): Promise<boolean> => {
     if (enCurso.current) await enCurso.current;
     const p = perfilRef.current;
+    const t = tokenRef.current;
     if (!p) return true;
     if (p.simulado) {
       setSync({ estado: 'local' });
       return true;
     }
+    if (!t) {
+      setSync({ estado: 'sin-cuenta' });
+      return false;
+    }
     const h = huella(p);
-    if (subida.current?.id === p.id && subida.current.huella === h && p.codigo) return true;
+    if (subida.current?.id === p.id && subida.current.huella === h) return true;
     const tarea = (async () => {
       setSync({ estado: 'guardando' });
       try {
-        const r = await subirPerfil(p);
+        const r = await subirPerfil(p, t);
         subida.current = { huella: h, id: p.id };
         setSync({ estado: 'guardado', cuando: r.guardado });
-        if (p.codigo !== r.codigo) {
-          setProfileState((prev) => {
-            if (!prev || prev.id !== p.id) return prev;
-            const next = { ...prev, codigo: r.codigo };
-            save(next);
-            return next;
-          });
-        }
         return true;
       } catch (err) {
-        setSync({ estado: 'error', mensaje: navigator.onLine ? (err as Error).message : 'Sin conexión: se guardará al volver a estar en línea.' });
+        if (err instanceof ErrorCuenta && err.status === 401) setSync({ estado: 'vencida' });
+        else setSync({ estado: 'error', mensaje: navigator.onLine ? (err as Error).message : 'Sin conexión: se guardará al volver a estar en línea.' });
         return false;
       } finally {
         enCurso.current = null;
@@ -121,11 +136,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!profile) return;
     if (profile.simulado) return setSync({ estado: 'local' });
-    if (subida.current?.id === profile.id && subida.current.huella === huella(profile) && profile.codigo) return;
+    if (!token) return setSync({ estado: 'sin-cuenta' });
+    if (subida.current?.id === profile.id && subida.current.huella === huella(profile)) return;
     setSync((s) => (s.estado === 'guardando' ? s : { estado: 'pendiente' }));
     const t = setTimeout(() => void guardarAhora(), 1000);
     return () => clearTimeout(t);
-  }, [profile, guardarAhora]);
+  }, [profile, token, guardarAhora]);
 
   // Al recuperar la conexión se reintenta.
   useEffect(() => {
@@ -134,7 +150,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('online', on);
   }, [guardarAhora]);
 
-  const value = useMemo(() => ({ profile, setProfile, update, sync, guardarAhora }), [profile, setProfile, update, sync, guardarAhora]);
+  const entrar = useCallback((t: string, p: Profile, guardado?: string, pendiente = false) => {
+    const perfil = { ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } };
+    // Lo que llega del servidor ya está guardado; `pendiente` = hay cambios locales por subir.
+    subida.current = pendiente ? null : { id: perfil.id, huella: huella(perfil) };
+    setToken(t);
+    setProfile(perfil);
+    setSync(pendiente ? { estado: 'pendiente' } : { estado: 'guardado', cuando: guardado ?? new Date().toISOString() });
+  }, [setProfile, setToken]);
+
+  const salir = useCallback(async () => {
+    const t = tokenRef.current;
+    if (t) await cerrarSesionServidor(t);
+    subida.current = null;
+    setToken(null);
+    setProfile(null);
+    setSync({ estado: 'pendiente' });
+  }, [setProfile, setToken]);
+
+  const value = useMemo(() => ({ profile, setProfile, update, sync, guardarAhora, conSesion: !!token, entrar, renovarToken: setToken, salir }), [profile, setProfile, update, sync, guardarAhora, token, entrar, setToken, salir]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -3,40 +3,16 @@ import { newProfile } from '@shared/profile';
 import { useNav } from '../App';
 import { profileFromMock, useStore, USUARIOS_SIMULADOS } from '../state/store';
 import { Skyline } from '../components/Skyline';
-import { bajarPerfil } from '../state/sync';
+import { FormCuenta } from '../components/Sesion';
 
-/** P01 · Bienvenida: entrar como invitado, con un perfil simulado o con un código de sala (RF-01). */
+/** P01 · Bienvenida: crear cuenta o iniciar sesión, probar un perfil simulado o entrar a una sala (RF-01). */
 export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
   const { profile, setProfile } = useStore();
   const { go } = useNav();
-  const [nombre, setNombre] = useState('');
-  const [rol, setRol] = useState<'estudiante' | 'docente'>('estudiante');
+  const [modo, setModo] = useState<'crear' | 'entrar'>('entrar');
   const [simulado, setSimulado] = useState(USUARIOS_SIMULADOS[0]?.id ?? '');
   const [codigo, setCodigo] = useState(codigoSala ?? '');
   const [error, setError] = useState('');
-  const [personal, setPersonal] = useState('');
-  const [errorPersonal, setErrorPersonal] = useState('');
-  const [entrando, setEntrando] = useState(false);
-
-  const entrarConCodigo = async () => {
-    const c = personal.trim().toUpperCase();
-    if (!/^[A-Z]{3}-\d{4}$/.test(c)) return setErrorPersonal('Tu código personal tiene la forma ANA-4821 (tres letras, guion y cuatro números).');
-    setEntrando(true);
-    try {
-      const p = await bajarPerfil(c);
-      setProfile(p);
-      go(codigoSala ? 'sala' : 'inicio', codigoSala);
-    } catch (err) {
-      setErrorPersonal((err as Error).message);
-    } finally {
-      setEntrando(false);
-    }
-  };
-
-  const empezar = () => {
-    setProfile(newProfile(nombre || 'Invitado', rol));
-    go('preferencias');
-  };
 
   const usarSimulado = () => {
     const p = profileFromMock(simulado);
@@ -49,7 +25,8 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
   const unirse = () => {
     const c = codigo.trim().toUpperCase();
     if (!/^[A-Z]{3}-\d{4}$/.test(c)) return setError('El código tiene la forma URB-4821 (tres letras, guion y cuatro números).');
-    if (!profile) setProfile(newProfile(nombre || 'Invitado', rol));
+    // Sin sesión se entra a la sala como invitado (perfil solo en este dispositivo, sin cuenta).
+    if (!profile) setProfile(newProfile('Invitado'));
     go('sala', c);
   };
 
@@ -73,23 +50,25 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
               <button className="btn fantasma" onClick={() => go('perfil')}>Cerrar sesión desde Mi perfil</button>
             </div>
           ) : (
-            <div className="pila" style={{ maxWidth: 520 }}>
-              <label className="campo">
-                ¿Cómo te llamamos? <span className="tenue" style={{ fontWeight: 400 }}>(opcional)</span>
-                <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Invitado" maxLength={40} autoComplete="given-name" />
-              </label>
-              <div role="radiogroup" aria-label="Rol" className="opciones">
-                {(['estudiante', 'docente'] as const).map((r) => (
-                  <label key={r} className="opcion">
-                    <input type="radio" name="rol" checked={rol === r} onChange={() => setRol(r)} />
-                    <span>{r === 'estudiante' ? 'Soy estudiante' : 'Soy docente'}</span>
-                  </label>
+            <div className="cuenta-acceso" style={{ maxWidth: 520 }}>
+              <div className="pestanas" role="tablist" aria-label="Acceso">
+                {([['entrar', 'Iniciar sesión'], ['crear', 'Crear cuenta']] as const).map(([m, l]) => (
+                  <button key={m} id={`tab-${m}`} role="tab" type="button" aria-selected={modo === m} aria-controls="panel-cuenta" tabIndex={modo === m ? 0 : -1}
+                    className={`pestana${modo === m ? ' activa' : ''}`} onClick={() => setModo(m)}
+                    onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const o = m === 'entrar' ? 'crear' : 'entrar'; setModo(o); document.getElementById(`tab-${o}`)?.focus(); } }}>
+                    {l}
+                  </button>
                 ))}
               </div>
-              <div className="fila">
-                <button className="btn prim" onClick={empezar}>Empezar</button>
+              <div id="panel-cuenta" role="tabpanel" aria-labelledby={`tab-${modo}`}>
+                <FormCuenta key={modo} modo={modo} onListo={(_p, nueva) => (nueva ? go('preferencias') : go(codigoSala ? 'sala' : 'inicio', codigoSala))} />
+                <p className="tenue" style={{ fontSize: '.9rem', marginTop: 10 }}>
+                  {modo === 'entrar'
+                    ? <>¿Primera vez en AlgoCity? <button type="button" className="enlace" onClick={() => setModo('crear')}>Crea tu cuenta</button>.</>
+                    : <>Tu progreso se guarda en tu cuenta: entra desde cualquier dispositivo con tu usuario y contraseña.</>}
+                  {' '}Nunca guardamos tu voz: solo el texto de los comandos.
+                </p>
               </div>
-              <p className="tenue" style={{ fontSize: '.9rem' }}>Tu progreso se guarda en este dispositivo y en el servidor, con un código personal para volver a entrar. Nunca guardamos tu voz: solo el texto de los comandos.</p>
             </div>
           )}
         </div>
@@ -99,19 +78,6 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
       </section>
 
       <div className="rejilla" style={{ marginTop: 28 }}>
-        {!profile && (
-          <section className="tarjeta" aria-labelledby="t-cuenta">
-            <h2 id="t-cuenta">Ya tengo un código personal</h2>
-            <p className="tenue" style={{ marginBottom: 10 }}>Recupera tu progreso en este dispositivo.</p>
-            <div className="fila">
-              <label className="sr-only" htmlFor="personal">Código personal</label>
-              <input id="personal" className="input" style={{ flex: 1, textTransform: 'uppercase' }} value={personal} onChange={(e) => { setPersonal(e.target.value); setErrorPersonal(''); }}
-                onKeyDown={(e) => e.key === 'Enter' && void entrarConCodigo()} placeholder="ANA-4821" maxLength={8} autoComplete="off" />
-              <button className="btn" onClick={() => void entrarConCodigo()} disabled={entrando}>{entrando ? 'Buscando…' : 'Entrar'}</button>
-            </div>
-            {errorPersonal && <p role="alert" style={{ color: 'var(--coral)', marginTop: 8 }}>{errorPersonal}</p>}
-          </section>
-        )}
         <section className="tarjeta" aria-labelledby="t-sala">
           <h2 id="t-sala">Tengo un código de sala</h2>
           <p className="tenue" style={{ marginBottom: 10 }}>Únete a la sala de tu clase o de tus compañeros.</p>

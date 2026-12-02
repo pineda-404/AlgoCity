@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Profile, SessionSummary } from '../shared/profile';
 
 /**
- * Base de datos de AlgoCity (entrega final, observación "verificar que los datos se guarden").
+ * Base de datos de AlgoCity: cuentas (usuario y contraseña cifrada), perfiles, sesiones de
+ * práctica y accesos (tokens de sesión iniciada).
  *
  * Usa SQLite integrado en Node (`node:sqlite`, Node 22.5+), sin dependencias nativas. Si
  * la versión de Node no lo trae, guarda lo mismo en un archivo JSON con escritura atómica.
@@ -13,11 +15,16 @@ import type { Profile, SessionSummary } from '../shared/profile';
  */
 export interface Usuario {
   id: string;
-  codigo: string;
+  usuario: string;
   nombre: string;
   rol: string;
   creado: string;
   actualizado: string;
+}
+
+/** Cuenta con el hash de la contraseña (nunca sale del servidor). */
+export interface Cuenta extends Usuario {
+  clave: string;
 }
 
 export interface EstadoDb {
@@ -25,23 +32,38 @@ export interface EstadoDb {
   archivo: string;
   usuarios: number;
   sesiones: number;
+  accesos: number;
   ultimaEscritura: string | null;
 }
 
 export interface Almacen {
   readonly motor: 'sqlite' | 'json';
-  usuario(id: string): Usuario | null;
-  porCodigo(codigo: string): { usuario: Usuario; perfil: Profile } | null;
-  /** Inserta o actualiza el perfil y sus sesiones. Devuelve el usuario guardado. */
-  guardar(perfil: Profile, codigo: string): Usuario;
-  codigoLibre(codigo: string): boolean;
-  /** Borra el usuario, su perfil y sus sesiones (derecho a borrar mis datos). */
+  /** Crea la cuenta con su perfil inicial. Devuelve null si el nombre de usuario ya existe. */
+  crearCuenta(usuario: string, claveHash: string, perfil: Profile): Usuario | null;
+  cuenta(usuario: string): Cuenta | null;
+  usuarioPorId(id: string): Usuario | null;
+  perfil(id: string): Profile | null;
+  /** Actualiza el perfil y sus sesiones de una cuenta que ya existe. */
+  guardar(perfil: Profile): Usuario;
+  cambiarClave(id: string, claveHash: string): void;
+  /** Abre una sesión: devuelve el token (solo se guarda su hash). */
+  crearAcceso(id: string): string;
+  /** Id de la cuenta dueña del token, o null si no existe o venció. */
+  idPorToken(token: string): string | null;
+  borrarAcceso(token: string): void;
+  /** Borra la cuenta, su perfil, sus sesiones y sus accesos (derecho a borrar mis datos). */
   borrar(id: string): void;
   estado(): EstadoDb;
   cerrar(): void;
 }
 
+/** Una sesión iniciada dura 30 días sin volver a escribir la contraseña. */
+export const DURACION_ACCESO_MS = 30 * 24 * 3600 * 1000;
+
 const ahora = () => new Date().toISOString();
+const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+const nuevoToken = () => randomBytes(32).toString('base64url');
+const vigente = (creado: string, t = Date.now()) => t - Date.parse(creado) < DURACION_ACCESO_MS;
 
 // ------------------------------------------------------------------ SQLite
 
@@ -63,7 +85,8 @@ class AlmacenSqlite implements Almacen {
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS usuarios (
         id TEXT PRIMARY KEY,
-        codigo TEXT NOT NULL UNIQUE,
+        usuario TEXT NOT NULL UNIQUE,
+        clave TEXT NOT NULL,
         nombre TEXT NOT NULL,
         rol TEXT NOT NULL,
         creado TEXT NOT NULL,
@@ -90,54 +113,110 @@ class AlmacenSqlite implements Almacen {
         PRIMARY KEY (usuario_id, id)
       );
       CREATE INDEX IF NOT EXISTS sesiones_algoritmo ON sesiones(algoritmo);
+      CREATE TABLE IF NOT EXISTS accesos (
+        token_hash TEXT PRIMARY KEY,
+        usuario_id TEXT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+        creado TEXT NOT NULL
+      );
     `);
   }
 
-  usuario(id: string): Usuario | null {
-    return (this.db.prepare('SELECT * FROM usuarios WHERE id = ?').get(id) as Usuario | undefined) ?? null;
-  }
-
-  porCodigo(codigo: string) {
-    const u = this.db.prepare('SELECT * FROM usuarios WHERE codigo = ?').get(codigo) as Usuario | undefined;
-    if (!u) return null;
-    const p = this.db.prepare('SELECT datos FROM perfiles WHERE usuario_id = ?').get(u.id) as { datos: string } | undefined;
-    return p ? { usuario: { ...u }, perfil: JSON.parse(p.datos) as Profile } : null;
-  }
-
-  codigoLibre(codigo: string) {
-    return !this.db.prepare('SELECT 1 FROM usuarios WHERE codigo = ?').get(codigo);
-  }
-
-  guardar(perfil: Profile, codigo: string): Usuario {
-    const t = ahora();
-    const previo = this.usuario(perfil.id);
+  private tx<T>(fn: () => T): T {
     this.db.exec('BEGIN');
     try {
-      if (previo) this.db.prepare('UPDATE usuarios SET nombre = ?, rol = ?, actualizado = ? WHERE id = ?').run(perfil.nombre, perfil.rol, t, perfil.id);
-      else this.db.prepare('INSERT INTO usuarios (id, codigo, nombre, rol, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?)').run(perfil.id, codigo, perfil.nombre, perfil.rol, t, t);
-      this.db.prepare('INSERT INTO perfiles (usuario_id, datos) VALUES (?, ?) ON CONFLICT(usuario_id) DO UPDATE SET datos = excluded.datos').run(perfil.id, JSON.stringify({ ...perfil, codigo: previo?.codigo ?? codigo }));
-      const ins = this.db.prepare(`INSERT INTO sesiones (id, usuario_id, fecha, algoritmo, ejercicio, titulo, pasos, errores, pistas, duracion_seg, completado, examen, nota)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(usuario_id, id) DO NOTHING`);
-      for (const s of perfil.sesiones as SessionSummary[]) {
-        ins.run(s.id, perfil.id, s.fecha, s.algoritmo, s.ejercicio, s.titulo, s.pasos, s.errores, s.pistas, Math.round(s.duracionSeg), s.completado ? 1 : 0, s.examen ? 1 : 0, s.nota);
-      }
+      const r = fn();
       this.db.exec('COMMIT');
+      this.ultima = ahora();
+      return r;
     } catch (err) {
       this.db.exec('ROLLBACK');
       throw err;
     }
-    this.ultima = t;
-    return this.usuario(perfil.id)!;
+  }
+
+  private sinClave(c: Cuenta | undefined): Usuario | null {
+    if (!c) return null;
+    const { clave: _c, ...u } = c;
+    return { ...u };
+  }
+
+  private escribirPerfil(perfil: Profile) {
+    this.db.prepare('INSERT INTO perfiles (usuario_id, datos) VALUES (?, ?) ON CONFLICT(usuario_id) DO UPDATE SET datos = excluded.datos').run(perfil.id, JSON.stringify(perfil));
+    const ins = this.db.prepare(`INSERT INTO sesiones (id, usuario_id, fecha, algoritmo, ejercicio, titulo, pasos, errores, pistas, duracion_seg, completado, examen, nota)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(usuario_id, id) DO NOTHING`);
+    for (const s of perfil.sesiones as SessionSummary[]) {
+      ins.run(s.id, perfil.id, s.fecha, s.algoritmo, s.ejercicio, s.titulo, s.pasos, s.errores, s.pistas, Math.round(s.duracionSeg), s.completado ? 1 : 0, s.examen ? 1 : 0, s.nota);
+    }
+  }
+
+  crearCuenta(usuario: string, claveHash: string, perfil: Profile): Usuario | null {
+    if (this.cuenta(usuario) || this.usuarioPorId(perfil.id)) return null;
+    const t = ahora();
+    this.tx(() => {
+      this.db.prepare('INSERT INTO usuarios (id, usuario, clave, nombre, rol, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?)').run(perfil.id, usuario, claveHash, perfil.nombre, perfil.rol, t, t);
+      this.escribirPerfil(perfil);
+    });
+    return this.usuarioPorId(perfil.id);
+  }
+
+  cuenta(usuario: string): Cuenta | null {
+    return (this.db.prepare('SELECT * FROM usuarios WHERE usuario = ?').get(usuario) as Cuenta | undefined) ?? null;
+  }
+
+  usuarioPorId(id: string): Usuario | null {
+    return this.sinClave(this.db.prepare('SELECT * FROM usuarios WHERE id = ?').get(id) as Cuenta | undefined);
+  }
+
+  perfil(id: string): Profile | null {
+    const p = this.db.prepare('SELECT datos FROM perfiles WHERE usuario_id = ?').get(id) as { datos: string } | undefined;
+    return p ? (JSON.parse(p.datos) as Profile) : null;
+  }
+
+  guardar(perfil: Profile): Usuario {
+    this.tx(() => {
+      this.db.prepare('UPDATE usuarios SET nombre = ?, rol = ?, actualizado = ? WHERE id = ?').run(perfil.nombre, perfil.rol, ahora(), perfil.id);
+      this.escribirPerfil(perfil);
+    });
+    return this.usuarioPorId(perfil.id)!;
+  }
+
+  cambiarClave(id: string, claveHash: string) {
+    this.tx(() => {
+      this.db.prepare('UPDATE usuarios SET clave = ?, actualizado = ? WHERE id = ?').run(claveHash, ahora(), id);
+      this.db.prepare('DELETE FROM accesos WHERE usuario_id = ?').run(id); // cierra las demás sesiones
+    });
+  }
+
+  crearAcceso(id: string): string {
+    const token = nuevoToken();
+    this.tx(() => {
+      this.db.prepare('DELETE FROM accesos WHERE usuario_id = ? AND creado < ?').run(id, new Date(Date.now() - DURACION_ACCESO_MS).toISOString());
+      this.db.prepare('INSERT INTO accesos (token_hash, usuario_id, creado) VALUES (?, ?, ?)').run(hashToken(token), id, ahora());
+    });
+    return token;
+  }
+
+  idPorToken(token: string): string | null {
+    const a = this.db.prepare('SELECT usuario_id, creado FROM accesos WHERE token_hash = ?').get(hashToken(token)) as { usuario_id: string; creado: string } | undefined;
+    return a && vigente(a.creado) ? a.usuario_id : null;
+  }
+
+  borrarAcceso(token: string) {
+    this.db.prepare('DELETE FROM accesos WHERE token_hash = ?').run(hashToken(token));
+    this.ultima = ahora();
   }
 
   borrar(id: string) {
-    this.db.prepare('DELETE FROM usuarios WHERE id = ?').run(id); // perfiles y sesiones caen en cascada
+    this.db.prepare('DELETE FROM usuarios WHERE id = ?').run(id); // perfil, sesiones y accesos caen en cascada
     this.ultima = ahora();
   }
 
   estado(): EstadoDb {
     const n = (sql: string) => (this.db.prepare(sql).get() as { n: number }).n;
-    return { motor: 'sqlite', archivo: this.archivo, usuarios: n('SELECT COUNT(*) AS n FROM usuarios'), sesiones: n('SELECT COUNT(*) AS n FROM sesiones'), ultimaEscritura: this.ultima };
+    return {
+      motor: 'sqlite', archivo: this.archivo, usuarios: n('SELECT COUNT(*) AS n FROM usuarios'), sesiones: n('SELECT COUNT(*) AS n FROM sesiones'),
+      accesos: n('SELECT COUNT(*) AS n FROM accesos'), ultimaEscritura: this.ultima,
+    };
   }
 
   cerrar() {
@@ -148,61 +227,99 @@ class AlmacenSqlite implements Almacen {
 // ------------------------------------------------------------------ JSON (respaldo)
 
 interface DatosJson {
-  usuarios: Record<string, Usuario>;
+  usuarios: Record<string, Cuenta>;
   perfiles: Record<string, Profile>;
+  accesos: Record<string, { usuario: string; creado: string }>;
 }
 
 class AlmacenJson implements Almacen {
   readonly motor = 'json' as const;
-  private datos: DatosJson = { usuarios: {}, perfiles: {} };
+  private datos: DatosJson = { usuarios: {}, perfiles: {}, accesos: {} };
   private ultima: string | null = null;
 
   constructor(private archivo: string) {
-    if (existsSync(archivo)) this.datos = JSON.parse(readFileSync(archivo, 'utf8')) as DatosJson;
+    if (existsSync(archivo)) this.datos = { usuarios: {}, perfiles: {}, accesos: {}, ...(JSON.parse(readFileSync(archivo, 'utf8')) as Partial<DatosJson>) };
   }
 
   private escribir() {
     const tmp = `${this.archivo}.tmp`;
     writeFileSync(tmp, JSON.stringify(this.datos));
     renameSync(tmp, this.archivo); // escritura atómica: nunca queda un archivo a medias
+    this.ultima = ahora();
   }
 
-  usuario(id: string) {
-    return this.datos.usuarios[id] ?? null;
+  private sinClave(c: Cuenta | undefined): Usuario | null {
+    if (!c) return null;
+    const { clave: _c, ...u } = c;
+    return { ...u };
   }
 
-  porCodigo(codigo: string) {
-    const u = Object.values(this.datos.usuarios).find((x) => x.codigo === codigo);
-    return u && this.datos.perfiles[u.id] ? { usuario: u, perfil: this.datos.perfiles[u.id] } : null;
-  }
-
-  codigoLibre(codigo: string) {
-    return !Object.values(this.datos.usuarios).some((x) => x.codigo === codigo);
-  }
-
-  guardar(perfil: Profile, codigo: string) {
+  crearCuenta(usuario: string, claveHash: string, perfil: Profile) {
+    if (this.cuenta(usuario) || this.datos.usuarios[perfil.id]) return null;
     const t = ahora();
-    const previo = this.datos.usuarios[perfil.id];
-    const u: Usuario = previo
-      ? { ...previo, nombre: perfil.nombre, rol: perfil.rol, actualizado: t }
-      : { id: perfil.id, codigo, nombre: perfil.nombre, rol: perfil.rol, creado: t, actualizado: t };
-    this.datos.usuarios[perfil.id] = u;
-    this.datos.perfiles[perfil.id] = { ...perfil, codigo: u.codigo } as Profile;
+    this.datos.usuarios[perfil.id] = { id: perfil.id, usuario, clave: claveHash, nombre: perfil.nombre, rol: perfil.rol, creado: t, actualizado: t };
+    this.datos.perfiles[perfil.id] = perfil;
     this.escribir();
-    this.ultima = t;
-    return u;
+    return this.usuarioPorId(perfil.id);
+  }
+
+  cuenta(usuario: string) {
+    return Object.values(this.datos.usuarios).find((x) => x.usuario === usuario) ?? null;
+  }
+
+  usuarioPorId(id: string) {
+    return this.sinClave(this.datos.usuarios[id]);
+  }
+
+  perfil(id: string) {
+    return this.datos.perfiles[id] ?? null;
+  }
+
+  guardar(perfil: Profile) {
+    const u = this.datos.usuarios[perfil.id];
+    this.datos.usuarios[perfil.id] = { ...u, nombre: perfil.nombre, rol: perfil.rol, actualizado: ahora() };
+    this.datos.perfiles[perfil.id] = perfil;
+    this.escribir();
+    return this.usuarioPorId(perfil.id)!;
+  }
+
+  cambiarClave(id: string, claveHash: string) {
+    this.datos.usuarios[id] = { ...this.datos.usuarios[id], clave: claveHash, actualizado: ahora() };
+    for (const [h, a] of Object.entries(this.datos.accesos)) if (a.usuario === id) delete this.datos.accesos[h];
+    this.escribir();
+  }
+
+  crearAcceso(id: string) {
+    const token = nuevoToken();
+    for (const [h, a] of Object.entries(this.datos.accesos)) if (!vigente(a.creado)) delete this.datos.accesos[h];
+    this.datos.accesos[hashToken(token)] = { usuario: id, creado: ahora() };
+    this.escribir();
+    return token;
+  }
+
+  idPorToken(token: string) {
+    const a = this.datos.accesos[hashToken(token)];
+    return a && vigente(a.creado) && this.datos.usuarios[a.usuario] ? a.usuario : null;
+  }
+
+  borrarAcceso(token: string) {
+    delete this.datos.accesos[hashToken(token)];
+    this.escribir();
   }
 
   borrar(id: string) {
     delete this.datos.usuarios[id];
     delete this.datos.perfiles[id];
+    for (const [h, a] of Object.entries(this.datos.accesos)) if (a.usuario === id) delete this.datos.accesos[h];
     this.escribir();
-    this.ultima = ahora();
   }
 
   estado(): EstadoDb {
     const sesiones = Object.values(this.datos.perfiles).reduce((n, p) => n + p.sesiones.length, 0);
-    return { motor: 'json', archivo: this.archivo, usuarios: Object.keys(this.datos.usuarios).length, sesiones, ultimaEscritura: this.ultima };
+    return {
+      motor: 'json', archivo: this.archivo, usuarios: Object.keys(this.datos.usuarios).length, sesiones,
+      accesos: Object.keys(this.datos.accesos).length, ultimaEscritura: this.ultima,
+    };
   }
 
   cerrar() {
@@ -210,7 +327,11 @@ class AlmacenJson implements Almacen {
   }
 }
 
-/** Abre la base de datos en `dir` (por defecto data/db). `forzarJson` sirve para las pruebas. */
+/**
+ * Abre la base de datos en `dir` (por defecto data/db). `forzarJson` sirve para las pruebas.
+ * El archivo es `algocity-cuentas.*`: el de la versión anterior (`algocity.sqlite`, con
+ * códigos personales) se deja intacto y ya no se usa.
+ */
 export function abrirAlmacen(dir: string, opciones: { forzarJson?: boolean } = {}): Almacen {
   mkdirSync(dir, { recursive: true });
   if (!opciones.forzarJson) {
@@ -225,33 +346,26 @@ export function abrirAlmacen(dir: string, opciones: { forzarJson?: boolean } = {
       } finally {
         process.emitWarning = silenciar;
       }
-      return new AlmacenSqlite(join(dir, 'algocity.sqlite'), mod.DatabaseSync);
+      return new AlmacenSqlite(join(dir, 'algocity-cuentas.sqlite'), mod.DatabaseSync);
     } catch {
       /* Node sin node:sqlite: se usa el respaldo JSON */
     }
   }
-  const archivo = join(dir, 'algocity.json');
-  mkdirSync(dirname(archivo), { recursive: true });
-  return new AlmacenJson(archivo);
+  return new AlmacenJson(join(dir, 'algocity-cuentas.json'));
 }
 
-// ------------------------------------------------------------------ códigos personales
+// ------------------------------------------------------------------ validación
 
-const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** Nombre de usuario: 3 a 20 caracteres, minúsculas, números, punto, guion o guion bajo. */
+export const USUARIO_VALIDO = /^[a-z0-9._-]{3,20}$/;
+export const normalizarUsuario = (u: unknown) => String(u ?? '').trim().toLowerCase();
 
-/** Código para volver a entrar desde otro dispositivo: tres letras del nombre + cuatro cifras (ANA-4821). */
-export function nuevoCodigo(nombre: string, libre: (c: string) => boolean, azar = Math.random): string {
-  const base = nombre.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().replace(/[IO]/g, (c) => (c === 'I' ? 'J' : 'Q'));
-  const pref = (base + 'XYZ').slice(0, 3).split('').map((c) => (LETRAS.includes(c) ? c : 'X')).join('');
-  for (let k = 0; k < 200; k++) {
-    const c = `${pref}-${String(Math.floor(azar() * 9000) + 1000)}`;
-    if (libre(c)) return c;
-  }
-  // Muy improbable: se cambia el prefijo.
-  for (;;) {
-    const c = `${Array.from({ length: 3 }, () => LETRAS[Math.floor(azar() * LETRAS.length)]).join('')}-${Math.floor(azar() * 9000) + 1000}`;
-    if (libre(c)) return c;
-  }
+/** Contraseña: al menos 8 caracteres, con al menos una letra y un número (máximo 128). */
+export function problemaClave(clave: unknown): string | null {
+  if (typeof clave !== 'string' || clave.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
+  if (clave.length > 128) return 'La contraseña es demasiado larga (máximo 128 caracteres).';
+  if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(clave) || !/\d/.test(clave)) return 'La contraseña debe tener al menos una letra y un número.';
+  return null;
 }
 
 /** Revisión mínima del perfil que llega del cliente (nunca se confía a ciegas). */

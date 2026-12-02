@@ -6,6 +6,7 @@
  *   npm run build && npm start          # en otra terminal
  *   CHROME_PATH=/ruta/a/chrome npm run capturas
  */
+import { writeFileSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { ENGINES, solve, describeAction } from '../shared/engines';
 import { CATALOGO } from '../shared/exercises';
@@ -25,11 +26,23 @@ async function nueva(b: Awaited<ReturnType<typeof chromium.launch>>, w = 1366, h
   return p;
 }
 
+/** Crea una cuenta de prueba nueva (usuario único por corrida) desde la pestaña "Crear cuenta". */
+async function crearCuenta(p: Page, nombre: string, rol: 'estudiante' | 'docente' = 'estudiante') {
+  await p.click('role=tab[name="Crear cuenta"]');
+  await p.fill('input[autocomplete="given-name"]', nombre);
+  if (rol === 'docente') await p.check('form input[type=radio] >> nth=1');
+  const base = nombre.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'prueba';
+  await p.fill('input[autocomplete="username"]', `${base}-${Date.now().toString(36)}`);
+  await p.fill('input[autocomplete="new-password"] >> nth=0', CLAVE_PRUEBA);
+  await p.fill('input[autocomplete="new-password"] >> nth=1', CLAVE_PRUEBA);
+  await p.click('form button[type=submit]');
+}
+/** Contraseña de las cuentas de prueba del recorrido automático (solo en el servidor local). */
+const CLAVE_PRUEBA = 'Capturas2026';
+
 async function entrar(p: Page, nombre: string, rol: 'estudiante' | 'docente' = 'estudiante') {
   await p.goto(`${BASE}/#/bienvenida`);
-  await p.fill('input[autocomplete="given-name"]', nombre);
-  if (rol === 'docente') await p.check('input[name=rol] >> nth=1');
-  await p.click('button:has-text("Empezar")');
+  await crearCuenta(p, nombre, rol);
   await p.click('text=Guardar y entrar a mi ciudad');
 }
 
@@ -41,7 +54,17 @@ async function comando(p: Page, texto: string) {
 
 async function shot(p: Page, nombre: string, full = false) {
   await p.waitForTimeout(350);
-  await p.screenshot({ path: `${OUT}/${nombre}.png`, fullPage: full });
+  const png = await p.screenshot({ fullPage: full });
+  // En Windows el antivirus o el indexador a veces bloquean un instante el archivo recién escrito.
+  for (let k = 0; ; k++) {
+    try {
+      writeFileSync(`${OUT}/${nombre}.png`, png);
+      break;
+    } catch (err) {
+      if (k >= 5) throw err;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
   console.log('  📸', nombre);
 }
 
@@ -52,8 +75,7 @@ async function main() {
   console.log('P01–P03');
   await p.goto(BASE);
   await shot(p, 'P01_bienvenida');
-  await p.fill('input[autocomplete="given-name"]', 'Andre');
-  await p.click('button:has-text("Empezar")');
+  await crearCuenta(p, 'Andre');
   await shot(p, 'P02_preferencias', true);
   await p.click('text=Guardar y entrar a mi ciudad');
   await p.click('text=Con ganas');
@@ -164,6 +186,7 @@ async function main() {
   await comando(m, 'visita a');
   await shot(m, 'movil_P05_bfs', true);
   await m.goto(`${BASE}/#/perfil`);
+  await m.click('header >> button.menu-btn'); // en celular los controles están en el menú ☰
   await m.click('header >> text=Contraste');
   await m.goto(`${BASE}/#/catalogo`);
   await m.click('button.ejercicio-btn:has-text("Sistema de avenidas")');
@@ -172,8 +195,7 @@ async function main() {
   const o = await b.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark' });
   const op = await o.newPage();
   await op.goto(BASE);
-  await op.fill('input[autocomplete="given-name"]', 'Diego');
-  await op.click('button:has-text("Empezar")');
+  await crearCuenta(op, 'Diego');
   await op.click('text=Guardar y entrar a mi ciudad');
   await op.goto(`${BASE}/#/catalogo`);
   await op.click('button.ejercicio-btn:has-text("Avenida pivote")');

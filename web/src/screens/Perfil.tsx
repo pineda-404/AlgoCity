@@ -5,15 +5,16 @@ import { ALGORITHMS, type ErrorType } from '@shared/types';
 import { useNav } from '../App';
 import { useStore } from '../state/store';
 import { Bar, Dialog, MOODS, fmtTiempo } from '../components/ui';
-import { CerrarSesion, EstadoGuardado } from '../components/Sesion';
-import { borrarPerfil } from '../state/sync';
+import { CambiarClave, CerrarSesion, EstadoGuardado, FormCuenta } from '../components/Sesion';
+import { borrarCuenta, leerToken } from '../state/sync';
 
 /** P10 · Mi perfil: progreso, errores, emociones, historial y control de mis datos (RF-13, RF-20). */
 export function Perfil() {
-  const { profile, setProfile, update, guardarAhora, sync } = useStore();
+  const { profile, update, guardarAhora, sync, conSesion, salir: salirStore } = useStore();
   const { go } = useNav();
   const [borrar, setBorrar] = useState(false);
   const [salir, setSalir] = useState(false);
+  const [clave, setClave] = useState(false);
   const [errorBorrar, setErrorBorrar] = useState('');
   const [nombre, setNombre] = useState(profile?.nombre ?? '');
   if (!profile) return null;
@@ -98,15 +99,23 @@ export function Perfil() {
             <h2 id="t-cuenta">Mi cuenta</h2>
             {profile.simulado ? (
               <p className="tenue" style={{ fontSize: '.92rem' }}>Perfil simulado de demostración: no se guarda en el servidor.</p>
-            ) : (
+            ) : !conSesion ? (
               <>
-                <p className="tenue" style={{ fontSize: '.92rem', marginBottom: 6 }}>Tu código personal para entrar desde otro dispositivo o después de cerrar sesión:</p>
-                <p className="codigo-personal">{profile.codigo ?? '…'}</p>
+                <p style={{ fontSize: '.95rem', marginBottom: 8 }}>Este perfil solo está en este dispositivo. <b>Crea una cuenta</b> para guardar tu progreso y entrar desde cualquier equipo.</p>
+                <FormCuenta modo="crear" perfilActual={profile} onListo={() => undefined} />
               </>
+            ) : sync.estado === 'vencida' ? (
+              <>
+                <p style={{ fontSize: '.95rem', marginBottom: 8 }}>Tu sesión venció. Vuelve a escribir tu contraseña para seguir guardando; no se pierde lo que hiciste en este dispositivo.</p>
+                <FormCuenta modo="entrar" usuarioFijo={profile.usuario} onListo={() => undefined} />
+              </>
+            ) : (
+              <p style={{ fontSize: '.95rem', marginBottom: 6 }}>Usuario: <b className="mono">{profile.usuario}</b></p>
             )}
             <EstadoGuardado />
             <div className="fila">
-              {!profile.simulado && <button className="btn chico" onClick={() => void guardarAhora()} disabled={sync.estado === 'guardando'}>Guardar ahora</button>}
+              {conSesion && !profile.simulado && <button className="btn chico" onClick={() => void guardarAhora()} disabled={sync.estado === 'guardando'}>Guardar ahora</button>}
+              {conSesion && !profile.simulado && <button className="btn chico" onClick={() => setClave(true)}>Cambiar contraseña</button>}
               <button className="btn chico peligro" onClick={() => setSalir(true)}>Cerrar sesión</button>
             </div>
           </section>
@@ -158,19 +167,23 @@ export function Perfil() {
       </div>
 
       {salir && <CerrarSesion onClose={() => setSalir(false)} onSalir={() => go('bienvenida')} />}
+      {clave && <CambiarClave onClose={() => setClave(false)} />}
       {borrar && (
         <Dialog titulo="¿Borrar todos tus datos?" onClose={() => setBorrar(false)}>
-          <p style={{ marginBottom: 16 }}>Se eliminarán tu perfil, tu historial, tus insignias y tus preferencias de este dispositivo y del servidor. No se puede deshacer. Te recomendamos descargar tus datos antes.</p>
+          <p style={{ marginBottom: 16 }}>Se eliminarán tu cuenta, tu perfil, tu historial, tus insignias y tus preferencias de este dispositivo y del servidor. No se puede deshacer. Te recomendamos descargar tus datos antes.</p>
           {errorBorrar && <p role="alert" style={{ color: 'var(--coral)', marginBottom: 12 }}>{errorBorrar}</p>}
           <div className="fila" style={{ justifyContent: 'flex-end' }}>
             <button className="btn" onClick={() => setBorrar(false)}>Cancelar</button>
             <button className="btn peligro" onClick={async () => {
-              try {
-                await borrarPerfil(profile);
-              } catch {
-                return setErrorBorrar('No se pudo borrar la copia del servidor (¿sin conexión?). Inténtalo cuando vuelvas a estar en línea.');
+              const t = leerToken();
+              if (t && !profile.simulado) {
+                try {
+                  await borrarCuenta(t);
+                } catch (err) {
+                  return setErrorBorrar(`No se pudo borrar tu cuenta del servidor: ${(err as Error).message}`);
+                }
               }
-              setProfile(null);
+              await salirStore();
               go('bienvenida');
             }}>Sí, borrar todo</button>
           </div>

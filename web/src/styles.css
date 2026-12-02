@@ -358,7 +358,6 @@ details.plegable > summary:focus-visible { outline: 3px solid var(--ambar); outl
   .menu.movil .barra-der { margin-left: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .menu.movil .barra-der .ctrl.salir, .menu.movil .barra-der .ctrl:nth-child(n+4) { grid-column: 1 / -1; }
 }
-.codigo-personal { font-family: var(--f-codigo); font-size: 2rem; font-weight: 800; letter-spacing: .12em; text-align: center; padding: 10px; border: 3px dashed var(--ambar); border-radius: 12px; background: var(--ambar-suave); color: var(--fg); }
 .estado-guardado { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--tenue); margin: 8px 0; }
 .punto.espera { background: var(--ambar); }
 @media (max-width: 640px) {
@@ -379,3 +378,15 @@ details.plegable > summary:focus-visible { outline: 3px solid var(--ambar); outl
 @media (prefers-reduced-motion: reduce) { .esq-linea, .esq-bloque { animation: none; } }
 .esq-bloque.esq-sala { height: 72px; }
 @media (max-width: 640px) { .esq-bloque.esq-sala { height: 110px; } }
+
+/* ------------------------------------------------ Cuenta: iniciar sesión / crear cuenta */
+.cuenta-acceso { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 14px; padding: 16px; box-shadow: var(--sombra); }
+.pestanas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 10px; background: var(--papel); border: 1px solid var(--linea); }
+.pestana { min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--fg); font: 700 1rem var(--f-senal); cursor: pointer; }
+.pestana.activa { background: var(--verde); color: var(--sobre-verde); }
+.pestana:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px; }
+.form-cuenta .input { min-height: 44px; }
+.input[aria-invalid='true'] { border-color: var(--coral); box-shadow: 0 0 0 2px var(--coral-suave); }
+.campo-error { color: var(--coral); font-weight: 700; font-size: .9rem; }
+.campo-pista { color: var(--tenue); font-weight: 400; font-size: .88rem; }
+.enlace { background: none; border: 0; padding: 0; color: var(--verde); font: inherit; text-decoration: underline; cursor: pointer; }

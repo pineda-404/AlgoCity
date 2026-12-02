@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize, relative, sep } from 'node:path';
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib';
 import type { RequestHandler } from 'express';
 
@@ -31,6 +31,28 @@ interface Entrada {
 export function estaticosComprimidos(dir: string): RequestHandler {
   const cache = new Map<string, Entrada>();
   const base = normalize(dir + sep);
+  const comprimir = (archivo: string, st = statSync(archivo)): Entrada => {
+    const crudo = readFileSync(archivo);
+    const e = {
+      mtime: st.mtimeMs,
+      crudo,
+      br: brotliCompressSync(crudo, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: crudo.length } }),
+      gz: gzipSync(crudo, { level: 9 }),
+    };
+    cache.set(archivo, e);
+    return e;
+  };
+  // Se comprime todo al arrancar: la primera visita después de un despliegue no espera a Brotli.
+  const recorrer = (d: string) => {
+    for (const f of readdirSync(d, { withFileTypes: true })) {
+      const ruta = join(d, f.name);
+      if (f.isDirectory()) recorrer(ruta);
+      else if (COMPRIMIBLE.has(extname(f.name).toLowerCase())) comprimir(ruta);
+    }
+  };
+  const t0 = Date.now();
+  recorrer(dir);
+  console.log(`[estáticos] ${cache.size} archivos comprimidos en ${Date.now() - t0} ms (${relative(process.cwd(), dir) || dir})`);
 
   return (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
@@ -48,16 +70,7 @@ export function estaticosComprimidos(dir: string): RequestHandler {
     if (!st.isFile()) return next();
 
     let e = cache.get(archivo);
-    if (!e || e.mtime !== st.mtimeMs) {
-      const crudo = readFileSync(archivo);
-      e = {
-        mtime: st.mtimeMs,
-        crudo,
-        br: brotliCompressSync(crudo, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: crudo.length } }),
-        gz: gzipSync(crudo, { level: 9 }),
-      };
-      cache.set(archivo, e);
-    }
+    if (!e || e.mtime !== st.mtimeMs) e = comprimir(archivo, st);
 
     const acepta = String(req.headers['accept-encoding'] ?? '');
     const [cuerpo, cod] = /\bbr\b/.test(acepta) ? [e.br, 'br'] : /\bgzip\b/.test(acepta) ? [e.gz, 'gzip'] : [e.crudo, null];

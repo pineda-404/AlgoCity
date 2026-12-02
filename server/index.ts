@@ -10,7 +10,8 @@ import { buildLLM, sttConfig, transcribe } from './llm';
 import { RoomManager, type RoomMode, type Room, type Usuario, type SalaMock, type UsuarioMock } from './rooms';
 import { ALGORITHMS, type Action, type AlgorithmId, type Exercise } from '../shared/types';
 import { validateExercise } from '../shared/exercises';
-import { abrirAlmacen, nuevoCodigo, perfilValido } from './db';
+import { abrirAlmacen } from './db';
+import { rutasCuentas } from './cuentas';
 import { estaticosComprimidos } from './estaticos';
 
 // `npm start` funciona igual en Windows, macOS y Linux (antes usaba NODE_ENV=..., que falla en Windows).
@@ -19,44 +20,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3001);
 const app = express();
 
-// ------------------------------------------------------------------ Base de datos de perfiles
-// Cada perfil se guarda en el servidor (SQLite) además del dispositivo: así el progreso no se
-// pierde al cerrar sesión, al borrar el navegador o al cambiar de equipo.
+// ------------------------------------------------------------------ Cuentas y base de datos
+// Cada estudiante tiene una cuenta con usuario y contraseña (cifrada con scrypt). Su perfil se
+// guarda en SQLite además del dispositivo: el progreso no se pierde al cerrar sesión, al borrar
+// el navegador o al cambiar de equipo.
 const almacen = abrirAlmacen(process.env.DB_DIR ?? join(root, 'data/db'));
 console.log(`[db] ${almacen.estado().motor} en ${almacen.estado().archivo}`);
-
-app.put('/api/perfiles/:id', express.json({ limit: '1mb' }), (req, res) => {
-  const perfil = req.body?.perfil;
-  if (!perfilValido(perfil) || perfil.id !== req.params.id) return res.status(400).json({ error: 'Perfil no válido.' });
-  if ((perfil as { simulado?: boolean }).simulado) return res.status(400).json({ error: 'Los perfiles simulados no se guardan.' });
-  const previo = almacen.usuario(perfil.id);
-  // Solo quien conoce el código puede sobrescribir un perfil existente.
-  if (previo && req.header('x-codigo') !== previo.codigo) return res.status(403).json({ error: 'El código no coincide con este perfil.' });
-  try {
-    const u = almacen.guardar(perfil, previo?.codigo ?? nuevoCodigo(perfil.nombre, (c) => almacen.codigoLibre(c)));
-    res.json({ codigo: u.codigo, guardado: u.actualizado });
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
-app.delete('/api/perfiles/:id', (req, res) => {
-  const u = almacen.usuario(String(req.params.id));
-  if (!u) return res.status(204).end();
-  if (req.header('x-codigo') !== u.codigo) return res.status(403).json({ error: 'El código no coincide con este perfil.' });
-  almacen.borrar(u.id);
-  res.status(204).end();
-});
-
-app.get('/api/perfiles/codigo/:codigo', (req, res) => {
-  const c = String(req.params.codigo ?? '').trim().toUpperCase();
-  if (!/^[A-Z]{3}-\d{4}$/.test(c)) return res.status(400).json({ error: 'El código tiene la forma ANA-4821.' });
-  const r = almacen.porCodigo(c);
-  if (!r) return res.status(404).json({ error: 'No hay ningún perfil con ese código.' });
-  res.json({ perfil: r.perfil, codigo: r.usuario.codigo, guardado: r.usuario.actualizado });
-});
-
-app.get('/api/db/estado', (_req, res) => res.json(almacen.estado()));
+app.set('trust proxy', 'loopback');
+app.use(rutasCuentas(almacen));
 
 app.use(express.json({ limit: '64kb' }));
 

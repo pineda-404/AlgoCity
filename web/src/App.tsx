@@ -176,14 +176,18 @@ export function App() {
   // Sin perfil solo se puede ver la bienvenida (o entrar directo a una sala por enlace).
   const efectiva: Route = !profile && route.name !== 'bienvenida' ? { name: 'bienvenida', param: route.name === 'sala' ? route.param : undefined } : route;
 
-  // Con la pantalla ya pintada, se precargan las demás en segundo plano para que navegar sea inmediato.
+  // Cuando la página terminó de cargar (y unos segundos después), se precargan las demás
+  // pantallas en segundo plano: navegar es inmediato y no compiten con la carga inicial.
   useEffect(() => {
     if (!profile) return;
+    let t = 0;
     const precargar = () => Object.values(cargas).forEach((c) => void c().catch(() => undefined));
-    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
-    const t = w.requestIdleCallback ? w.requestIdleCallback(precargar, { timeout: 4000 }) : window.setTimeout(precargar, 2500);
+    const programar = () => { t = window.setTimeout(precargar, 3000); };
+    if (document.readyState === 'complete') programar();
+    else window.addEventListener('load', programar, { once: true });
     return () => {
-      if (!w.requestIdleCallback) clearTimeout(t);
+      window.removeEventListener('load', programar);
+      clearTimeout(t);
     };
   }, [!!profile]);
 

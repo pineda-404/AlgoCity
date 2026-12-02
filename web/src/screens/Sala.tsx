@@ -250,6 +250,12 @@ function Participantes({ room, yoId }: { room: RoomSnap; yoId: string }) {
 
 function Chat({ room }: { room: RoomSnap }) {
   const [t, setT] = useState('');
+  // Baja al último mensaje solo cuando llega uno nuevo (no en cada render: evita forzar el diseño).
+  const chatRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chatRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [room.mensajes.length]);
   const enviar = () => {
     if (!t.trim()) return;
     getSocket().emit('sala:mensaje', { texto: t });
@@ -258,7 +264,7 @@ function Chat({ room }: { room: RoomSnap }) {
   return (
     <div className="panel">
       <div className="etiqueta" style={{ marginBottom: 8 }}>Mensajes</div>
-      <div className="chat" role="log" aria-live="polite" ref={(el) => el && (el.scrollTop = el.scrollHeight)}>
+      <div className="chat" role="log" aria-live="polite" ref={chatRef}>
         {room.mensajes.slice(-30).map((m, k) => (
           <div key={k} className={m.sistema ? 'sis' : ''}>{m.sistema ? m.texto : <><b>{m.de}:</b> {m.texto}</>}</div>
         ))}

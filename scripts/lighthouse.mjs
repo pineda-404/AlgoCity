@@ -29,7 +29,7 @@ const sesion = {
   animoInicio: 'ganas', animoFin: null, erroresPorTipo: {},
 };
 const perfil = {
-  version: 1, id: 'u-lighthouse01', /* el id cambia en cada medición */ nombre: 'Lighthouse', rol: 'estudiante', nivel: 'basico', creado: '2026-12-02T05:40:13.257Z',
+  version: 1, id: 'u-lighthouse01', nombre: 'Lighthouse', rol: 'estudiante', nivel: 'basico', creado: '2026-12-02T05:40:13.257Z',
   prefs: { texto: 'normal', contraste: 'estandar', tema: 'auto', narracion: false, velocidadVoz: 1, modoCalma: false, motorVoz: 'auto', consentimientoLLM: true, reducirMovimiento: false },
   animo: { actual: 'normal', historial: [] }, errores: {},
   progreso: { hanoi: { intentos: 1, completados: 1, pasos: 7, errores: 0, pistas: 0, mejorTiempoSeg: 40, dominio: 1, ultimaVez: sesion.fecha } },
@@ -51,15 +51,25 @@ const PANTALLAS = [
   ['perfil', '#/perfil', true],
 ];
 
-// Cada medición usa un perfil nuevo: así su primera subida a la base de datos crea el usuario
-// y no choca con el de una medición anterior (que ya tiene código personal).
+// Una cuenta de prueba nueva para esta corrida (usuario y contraseña al azar): cada pantalla se
+// mide con la sesión iniciada, igual que la usaría un estudiante.
 const corrida = Date.now().toString(36);
-const sembrar = (conPerfil, id) => `(() => {
+const clave = `Lh${Math.random().toString(36).slice(2, 10)}9`;
+const alta = await fetch(`${BASE}/api/cuentas`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ usuario: `lh-${corrida}`, clave, perfil: { ...perfil, id: `u-lh-${corrida}` } }),
+});
+if (!alta.ok) throw new Error(`No se pudo crear la cuenta de prueba: ${alta.status} ${await alta.text()}`);
+const cuenta = await alta.json();
+
+const sembrar = (conPerfil) => `(() => {
   try {
     // La guía rápida no se marca como vista: se mide la primera visita, el peor caso.
-    ${conPerfil ? `localStorage.setItem('algocity.perfil.v1', ${JSON.stringify(JSON.stringify({ ...perfil, id }))});
+    ${conPerfil ? `localStorage.setItem('algocity.perfil.v1', ${JSON.stringify(JSON.stringify(cuenta.perfil))});
+    localStorage.setItem('algocity.token.v1', ${JSON.stringify(cuenta.token)});
     sessionStorage.setItem('algocity.sesion.practica', ${JSON.stringify(JSON.stringify(practica))});
-    sessionStorage.setItem('algocity.sesion.resultado', ${JSON.stringify(JSON.stringify(resultado))});` : `localStorage.removeItem('algocity.perfil.v1');`}
+    sessionStorage.setItem('algocity.sesion.resultado', ${JSON.stringify(JSON.stringify(resultado))});` : `localStorage.removeItem('algocity.perfil.v1'); localStorage.removeItem('algocity.token.v1');`}
   } catch {}
 })();`;
 
@@ -72,7 +82,7 @@ for (const modo of ['desktop', 'mobile']) {
     const page = await browser.newPage();
     // Se siembra el almacenamiento al inicio de cada documento: Lighthouse limpia caché y
     // almacenamiento antes de medir (carga en frío), y el perfil vuelve a escribirse al cargar.
-    await page.evaluateOnNewDocument(sembrar(conPerfil, `u-lh-${corrida}-${modo}-${nombre}`));
+    await page.evaluateOnNewDocument(sembrar(conPerfil));
     const flags = { output: ['html'], onlyCategories: CATEGORIAS, logLevel: 'error', locale: 'es' };
     const config = modo === 'desktop' ? desktopConfig : undefined;
     const r = await lighthouse(`${BASE}/${ruta}`, flags, config, page);
@@ -98,6 +108,8 @@ for (const modo of ['desktop', 'mobile']) {
   }
 }
 await browser.close();
+// Se borra la cuenta de prueba al terminar.
+await fetch(`${BASE}/api/perfil`, { method: 'DELETE', headers: { Authorization: `Bearer ${cuenta.token}` } }).catch(() => undefined);
 
 writeFileSync(join(OUT, 'resultados.json'), JSON.stringify(filas, null, 2));
 const tabla = [

@@ -79,8 +79,8 @@ export interface Profile {
   insignias: string[];
   racha: { dias: number; ultimoDia: string | null };
   simulado?: boolean;
-  /** Código personal para volver a entrar desde otro dispositivo (lo asigna el servidor). */
-  codigo?: string;
+  /** Nombre de usuario de la cuenta (sin cuenta: perfil solo en este dispositivo). */
+  usuario?: string;
 }
 
 export const DEFAULT_PREFS: Preferences = {

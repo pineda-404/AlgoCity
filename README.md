@@ -18,7 +18,7 @@ Proyecto del curso **CC451-A Interacción Humano-Computador**, Universidad Nacio
 
 ## Estado actual (entrega final)
 
-Versión 1.1: **11 pantallas** y **17 algoritmos** funcionando de punta a punta, agrupados como en el sílabo de Algoritmos: ordenamiento (Bubble, Insertion, Merge, Quick y **Heap Sort**), búsqueda y dispersión (búsqueda binaria y **hash con sondeo lineal**), árboles (BST, **recorridos pre/in/postorden**, **rotaciones AVL** y **búsqueda por rango en Quadtree**), recursión, listas y pilas (**Torres de Hanói**, **Floyd liebre y tortuga** y **Shunting-Yard**) y grafos (BFS, DFS y Dijkstra). Tiene **base de datos SQLite** con el progreso de cada estudiante, **cerrar sesión** con código personal para volver a entrar, Lighthouse **≥ 86 en Performance y 100 en Accesibilidad y Buenas prácticas** en las 9 pantallas (Desktop y Mobile), voz que se puede **parar en cualquier momento**, LLM con respaldo, perfil adaptativo, salas en tiempo real, PWA instalable, mejoras de la evaluación de usabilidad del Laboratorio 13 y diseño adaptado a celular. Las observaciones de la revisión final (cerrar sesión, base de datos, algoritmos del sílabo y Lighthouse) están en **[`docs/CAMBIOS_SILABO_Y_METRICAS.md`](docs/CAMBIOS_SILABO_Y_METRICAS.md)**; los cambios de la entrega final, en [`docs/MANUAL_DE_CAMBIOS.md`](docs/MANUAL_DE_CAMBIOS.md); el avance anterior, en [`docs/avance-PC03.md`](docs/avance-PC03.md).
+Versión 1.1: **11 pantallas** y **17 algoritmos** funcionando de punta a punta, agrupados como en el sílabo de Algoritmos: ordenamiento (Bubble, Insertion, Merge, Quick y **Heap Sort**), búsqueda y dispersión (búsqueda binaria y **hash con sondeo lineal**), árboles (BST, **recorridos pre/in/postorden**, **rotaciones AVL** y **búsqueda por rango en Quadtree**), recursión, listas y pilas (**Torres de Hanói**, **Floyd liebre y tortuga** y **Shunting-Yard**) y grafos (BFS, DFS y Dijkstra). Tiene **base de datos SQLite** con el progreso de cada estudiante, **cuentas con usuario y contraseña** (cifrada) e **iniciar/cerrar sesión**, Lighthouse **≥ 92 en Performance y 100 en Accesibilidad y Buenas prácticas** en las 9 pantallas (Desktop y Mobile), voz que se puede **parar en cualquier momento**, LLM con respaldo, perfil adaptativo, salas en tiempo real, PWA instalable, mejoras de la evaluación de usabilidad del Laboratorio 13 y diseño adaptado a celular. Las observaciones de la revisión final (cerrar sesión, base de datos, algoritmos del sílabo y Lighthouse) están en **[`docs/CAMBIOS_SILABO_Y_METRICAS.md`](docs/CAMBIOS_SILABO_Y_METRICAS.md)**; los cambios de la entrega final, en [`docs/MANUAL_DE_CAMBIOS.md`](docs/MANUAL_DE_CAMBIOS.md); el avance anterior, en [`docs/avance-PC03.md`](docs/avance-PC03.md).
 
 | Requisito del curso | Cómo se cumple | Código |
 |---|---|---|
@@ -29,7 +29,7 @@ Versión 1.1: **11 pantallas** y **17 algoritmos** funcionando de punta a punta,
 | Multiusuario | Salas **cooperativas** (una ciudad compartida, turnos que se piden por voz, estado autoritativo en el servidor), **de duelo** y **de clase** con panel docente. Socket.IO. | [`server/rooms.ts`](server/rooms.ts), [`web/src/screens/Sala.tsx`](web/src/screens/Sala.tsx) |
 | Diseño emocional (Norman) | **Visceral:** ciudad que se ilumina, fuegos artificiales, embotellamientos animados. **Conductual:** respuesta inmediata, “retrocede el tiempo”, tono y velocidad de voz según el ánimo, modo calma. **Reflexivo:** resumen con pregunta de reflexión, insignias, “tu ciudad” que crece con cada ejercicio e identidad de urbanista. | [`web/src/city/`](web/src/city), [`web/src/practice/usePractice.ts`](web/src/practice/usePractice.ts) |
 | Arquitectura C4 | Contexto, contenedores y componentes. | [`docs/arquitectura-c4.md`](docs/arquitectura-c4.md) |
-| Persistencia | Base de datos **SQLite** en el servidor (`node:sqlite`; respaldo en JSON si Node no lo trae). El perfil se sube solo; **Cerrar sesión** guarda y muestra el código personal para volver a entrar desde cualquier dispositivo. | [`server/db.ts`](server/db.ts), [`web/src/state/sync.ts`](web/src/state/sync.ts) |
+| Persistencia | Base de datos **SQLite** en el servidor (`node:sqlite`; respaldo en JSON si Node no lo trae). Cuentas con **usuario y contraseña** (scrypt) y sesión por token; el perfil se sube solo y **Cerrar sesión** lo guarda antes de salir. | [`server/db.ts`](server/db.ts), [`server/cuentas.ts`](server/cuentas.ts), [`web/src/state/sync.ts`](web/src/state/sync.ts) |
 | Rendimiento | Code splitting por pantalla, compresión Brotli/gzip y skeleton screens. Lighthouse en [`docs/lighthouse/`](docs/lighthouse/resultados.md). | [`web/src/App.tsx`](web/src/App.tsx), [`server/estaticos.ts`](server/estaticos.ts) |
 | Datos simulados | Usuarios, ejercicios, salas y sesiones usados por la app (perfiles de prueba y salas de demostración). | [`data/mock/`](data/mock) |
 | Licencia | MIT | [`LICENSE`](LICENSE) |
@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Abre **http://localhost:5173**. `npm run dev` levanta la PWA (Vite, puerto 5173) y el servidor de API, salas y base de datos (Node + Socket.IO, puerto 3001). Los datos quedan en `data/db/algocity.sqlite`; su estado se ve en http://localhost:3001/api/db/estado.
+Abre **http://localhost:5173**. `npm run dev` levanta la PWA (Vite, puerto 5173) y el servidor de API, salas y base de datos (Node + Socket.IO, puerto 3001). Los datos quedan en `data/db/algocity-cuentas.sqlite`; su estado se ve en http://localhost:3001/api/db/estado.
 
 Versión de producción (una sola URL, con service worker activo):
 
@@ -81,7 +81,7 @@ El indicador de la barra superior muestra “IA conectada” cuando hay un model
 
 ## Cómo probarlo (guion de demostración)
 
-1. En la bienvenida, **“Empezar”** como invitado y ajusta tus preferencias, o usa **“Probar con un perfil simulado”** (por ejemplo, Lucía Quispe, que falla al decidir intercambios).
+1. En la bienvenida, **“Crear cuenta”** (usuario y contraseña) y ajusta tus preferencias, o usa **“Probar con un perfil simulado”** (por ejemplo, Lucía Quispe, que falla al decidir intercambios).
 2. En **Mi ciudad**, indica cómo llegas y pulsa **Empezar** en el reto recomendado.
 3. Di o escribe **“intercambia”** cuando no corresponde → aparece el **embotellamiento** con la explicación. Di **“retrocede el tiempo”** y **“dame una pista”** (3 niveles).
 4. Pregunta **“¿por qué?”** al Arquitecto Jefe, o di **“estoy frustrado”** para ver cómo cambia el tono y se ofrece el modo calma. Mientras habla, pulsa **Parar voz** (o `S`) para cortarlo.
@@ -89,12 +89,12 @@ El indicador de la barra superior muestra “IA conectada” cuando hay un model
 6. En **Algoritmos**, prueba los del sílabo: **Torres de Hanói** (“de A a C” o teclas 1–6), **Shunting-Yard** (“a la salida”, “apila”), **Rotaciones AVL** y el **Quadtree** del campus UNI. Usa **“Usar mis datos”** con un arreglo o grafo propio, o activa el **modo examen**.
 7. En **Salas**, crea una sala cooperativa y ábrela en otra ventana con otro perfil: turnos con **“pido turno”** / **“paso el turno”**.
 8. Entra con el perfil simulado **Carmen Ramírez (docente)** para ver el **panel docente** de la clase `CLS-2026`.
-9. En **Mi perfil → Mi cuenta**, anota tu código y pulsa **Cerrar sesión**. En la bienvenida, **“Ya tengo un código personal”** te devuelve tu ciudad y tu historial.
+9. Pulsa **Cerrar sesión** y vuelve a **Iniciar sesión** con tu usuario y contraseña: regresan tu ciudad y tu historial, en este u otro dispositivo.
 
 ## Pruebas
 
 ```bash
-npm test            # 122 pruebas: motores, intérprete de comandos, perfil adaptativo, respaldo del LLM y base de datos
+npm test            # 125 pruebas: motores, intérprete de comandos, perfil adaptativo, respaldo del LLM, base de datos y cuentas
 npm run typecheck
 npm run build && npm start
 npm run capturas    # recorrido de punta a punta en Chrome: resuelve los 9 algoritmos y genera docs/img/pc03

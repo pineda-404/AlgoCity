@@ -2,9 +2,13 @@ import { io, type Socket } from 'socket.io-client';
 
 let socket: Socket | null = null;
 
-/** Conexión única a las salas (Socket.IO). Se abre solo cuando se usa una sala. */
+/**
+ * Conexión única a las salas (Socket.IO). Se abre solo cuando se usa una sala.
+ * Intenta WebSocket primero (una sola conexión, sin las idas y vueltas del sondeo HTTP) y, si
+ * la red no lo permite, vuelve al sondeo.
+ */
 export function getSocket(): Socket {
-  if (!socket) socket = io({ autoConnect: true, reconnectionDelay: 1500, timeout: 5000 });
+  if (!socket) socket = io({ autoConnect: true, reconnectionDelay: 1500, timeout: 5000, transports: ['websocket', 'polling'], tryAllTransports: true });
   return socket;
 }
 
