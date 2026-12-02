@@ -18,7 +18,7 @@ Proyecto del curso **CC451-A Interacción Humano-Computador**, Universidad Nacio
 
 ## Estado actual (entrega final)
 
-Versión 1.0: **11 pantallas** y **9 algoritmos** funcionando de punta a punta (Bubble, Insertion, Merge y Quick Sort, búsqueda binaria, BST, BFS, DFS y Dijkstra), con voz que se puede **parar en cualquier momento**, LLM con respaldo, perfil adaptativo, salas en tiempo real, PWA instalable, mejoras de la evaluación de usabilidad del Laboratorio 13 y diseño adaptado a celular. Los cambios de esta entrega están en **[`docs/cambios-entrega-final.md`](docs/cambios-entrega-final.md)**; el avance anterior, en [`docs/avance-PC03.md`](docs/avance-PC03.md).
+Versión 1.0: **11 pantallas** y **9 algoritmos** funcionando de punta a punta (Bubble, Insertion, Merge y Quick Sort, búsqueda binaria, BST, BFS, DFS y Dijkstra), con voz que se puede **parar en cualquier momento**, LLM con respaldo, perfil adaptativo, salas en tiempo real, PWA instalable, mejoras de la evaluación de usabilidad del Laboratorio 13 y diseño adaptado a celular. Los cambios de esta entrega están en **[`docs/MANUAL_DE_CAMBIOS.md`](docs/MANUAL_DE_CAMBIOS.md)**; el avance anterior, en [`docs/avance-PC03.md`](docs/avance-PC03.md).
 
 | Requisito del curso | Cómo se cumple | Código |
 |---|---|---|

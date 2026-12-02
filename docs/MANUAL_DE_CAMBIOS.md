@@ -39,18 +39,18 @@ Cada algoritmo nuevo tiene todo lo que tienen los anteriores: pseudocódigo resa
 
 | Archivo | Cambio |
 |---|---|
-| [`shared/engines/insertion.ts`](AlgoCity/shared/engines/insertion.ts) | **Nuevo.** Motor de Insertion Sort. |
-| [`shared/engines/binary.ts`](AlgoCity/shared/engines/binary.ts) | **Nuevo.** Motor de búsqueda binaria. |
-| [`shared/engines/graph.ts`](AlgoCity/shared/engines/graph.ts) | Motor `dfs` (reutiliza el estado de grafos; la cola funciona como pila). |
-| [`shared/engines/index.ts`](AlgoCity/shared/engines/index.ts) | Registro de los 3 motores y helper `ES_GRAFO`. |
-| [`shared/types.ts`](AlgoCity/shared/types.ts) | Nuevos `AlgorithmId`, tipos de error, acción `found` y campo `objetivo`. |
-| [`shared/commands.ts`](AlgoCity/shared/commands.ts) | Comando “encontrado / es este / lo tengo”. |
-| [`shared/exercises.ts`](AlgoCity/shared/exercises.ts) | Nombres, variantes, datos propios y validación de los nuevos algoritmos. |
-| [`shared/profile.ts`](AlgoCity/shared/profile.ts) | Orden curricular y etiquetas de los nuevos errores. |
-| [`shared/llm/LLMProvider.ts`](AlgoCity/shared/llm/LLMProvider.ts), [`prompts.ts`](AlgoCity/shared/llm/prompts.ts) | Textos sin conexión y formato de variantes para los nuevos algoritmos. |
-| [`data/mock/ejercicios.json`](AlgoCity/data/mock/ejercicios.json) | 6 ejercicios nuevos (`e14`–`e19`). |
-| [`web/src/city/Scene.tsx`](AlgoCity/web/src/city/Scene.tsx), [`Buildings.tsx`](AlgoCity/web/src/city/Buildings.tsx), [`Metro.tsx`](AlgoCity/web/src/city/Metro.tsx) | Escenas: zona ordenada, cartel “MEDIO”, tramo activo y pila de DFS. |
-| [`web/src/screens/Catalogo.tsx`](AlgoCity/web/src/screens/Catalogo.tsx) | Íconos, enfoque de variantes y formulario de datos propios (campo “Valor a buscar”). |
+| [`shared/engines/insertion.ts`](../shared/engines/insertion.ts) | **Nuevo.** Motor de Insertion Sort. |
+| [`shared/engines/binary.ts`](../shared/engines/binary.ts) | **Nuevo.** Motor de búsqueda binaria. |
+| [`shared/engines/graph.ts`](../shared/engines/graph.ts) | Motor `dfs` (reutiliza el estado de grafos; la cola funciona como pila). |
+| [`shared/engines/index.ts`](../shared/engines/index.ts) | Registro de los 3 motores y helper `ES_GRAFO`. |
+| [`shared/types.ts`](../shared/types.ts) | Nuevos `AlgorithmId`, tipos de error, acción `found` y campo `objetivo`. |
+| [`shared/commands.ts`](../shared/commands.ts) | Comando “encontrado / es este / lo tengo”. |
+| [`shared/exercises.ts`](../shared/exercises.ts) | Nombres, variantes, datos propios y validación de los nuevos algoritmos. |
+| [`shared/profile.ts`](../shared/profile.ts) | Orden curricular y etiquetas de los nuevos errores. |
+| [`shared/llm/LLMProvider.ts`](../shared/llm/LLMProvider.ts), [`prompts.ts`](../shared/llm/prompts.ts) | Textos sin conexión y formato de variantes para los nuevos algoritmos. |
+| [`data/mock/ejercicios.json`](../data/mock/ejercicios.json) | 6 ejercicios nuevos (`e14`–`e19`). |
+| [`web/src/city/Scene.tsx`](../web/src/city/Scene.tsx), [`Buildings.tsx`](../web/src/city/Buildings.tsx), [`Metro.tsx`](../web/src/city/Metro.tsx) | Escenas: zona ordenada, cartel “MEDIO”, tramo activo y pila de DFS. |
+| [`web/src/screens/Catalogo.tsx`](../web/src/screens/Catalogo.tsx) | Íconos, enfoque de variantes y formulario de datos propios (campo “Valor a buscar”). |
 
 > **Agregar otro algoritmo más adelante:** crear `shared/engines/<nombre>.ts` que implemente `Engine`, registrarlo en `ENGINES`, agregar su id a `AlgorithmId`/`ALGORITHMS` y ejecutar `npm run typecheck`: TypeScript señala cada lugar que falta completar (nombres, íconos, textos).
 
@@ -69,14 +69,14 @@ Cada algoritmo nuevo tiene todo lo que tienen los anteriores: pseudocódigo resa
 | Tecla **S** | En cualquier pantalla (no se activa si estás escribiendo). |
 | Voz o texto | “para”, “basta”, “stop”, “silencio”, “deja de hablar”, “para la voz”. Una pregunta como “¿para qué sirve el pivote?” **no** se confunde con “para”. |
 
-**Mejoras técnicas del modelo de audio** ([`web/src/voice/voice.ts`](AlgoCity/web/src/voice/voice.ts)):
+**Mejoras técnicas del modelo de audio** ([`web/src/voice/voice.ts`](../web/src/voice/voice.ts)):
 
 - La narración se divide en **frases**: se puede cortar entre frases y se evita el corte que hace Chrome en textos de más de ~15 s.
 - `tts.subscribe()` avisa cuándo empieza y termina la voz (así aparece y desaparece el botón).
 - `tts.cancel()` invalida las frases pendientes; una narración cortada no “revive”.
 - Se leen mejor los símbolos: `A[3]` → “A de 3”, `′` → “minutos”, además de `≤`, `≥`, `→`, `∞`.
 
-Archivos: [`web/src/components/VozControl.tsx`](AlgoCity/web/src/components/VozControl.tsx) (**nuevo**), [`CommandBar.tsx`](AlgoCity/web/src/components/CommandBar.tsx), [`App.tsx`](AlgoCity/web/src/App.tsx), [`shared/commands.ts`](AlgoCity/shared/commands.ts).
+Archivos: [`web/src/components/VozControl.tsx`](../web/src/components/VozControl.tsx) (**nuevo**), [`CommandBar.tsx`](../web/src/components/CommandBar.tsx), [`App.tsx`](../web/src/App.tsx), [`shared/commands.ts`](../shared/commands.ts).
 
 ---
 
@@ -109,7 +109,7 @@ Resultados del informe `04_Informe_Evaluacion_Lab13_AlgoCity.docx` (P01, PC de e
 | P10 Perfil | Dominio por los 9 algoritmos; barras legibles en celular. |
 | P11 Panel docente | Tabla de progreso con desplazamiento horizontal propio en celular. |
 
-Archivos: [`web/src/components/GuiaInicial.tsx`](AlgoCity/web/src/components/GuiaInicial.tsx) (**nuevo**), [`PracticeView.tsx`](AlgoCity/web/src/components/PracticeView.tsx), [`Metro.tsx`](AlgoCity/web/src/city/Metro.tsx), [`styles.css`](AlgoCity/web/src/styles.css).
+Archivos: [`web/src/components/GuiaInicial.tsx`](../web/src/components/GuiaInicial.tsx) (**nuevo**), [`PracticeView.tsx`](../web/src/components/PracticeView.tsx), [`Metro.tsx`](../web/src/city/Metro.tsx), [`styles.css`](../web/src/styles.css).
 
 ---
 
