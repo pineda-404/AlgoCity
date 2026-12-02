@@ -26,6 +26,16 @@ export interface Focus {
   nodes?: string[];
 }
 
+/** Opción de decisión que el motor ofrece como botón (y que también se puede decir por voz). */
+export interface Opcion {
+  action: Action;
+  label: string;
+  /** Frases equivalentes para voz y texto (se comparan normalizadas). */
+  alias: string[];
+  /** Atajo de teclado ("1", "2"…). */
+  atajo?: string;
+}
+
 export interface Engine<S> {
   id: AlgorithmId;
   nombre: string;
@@ -49,6 +59,11 @@ export interface Engine<S> {
   /** Pistas graduales: orientación, pregunta guiada, ejemplo resuelto (RF-10). */
   hints(s: S): [string, string, string];
   final(s: S): string;
+  /**
+   * Opciones de decisión del estado actual. Si el motor las define, la pantalla muestra
+   * estos botones en lugar de los genéricos (intercambia, avanza…).
+   */
+  opciones?(s: S): Opcion[] | null;
 }
 
 export const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -56,6 +71,7 @@ export const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 export function sameAction(a: Action, b: Action): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'visit' && b.kind === 'visit') return norm(a.node) === norm(b.node);
+  if (a.kind === 'pick' && b.kind === 'pick') return a.option === b.option;
   return true;
 }
 
@@ -96,5 +112,6 @@ export function describeAction(a: Action): string {
     case 'right': return 'derecha';
     case 'visit': return `visita ${a.node}`;
     case 'found': return 'encontrado';
+    case 'pick': return a.option;
   }
 }

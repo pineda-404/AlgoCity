@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ENGINES, clone, describeAction, solve } from '@shared/engines';
+import { ENGINES, clone, describeAction, etiquetaNodo, solve, type TraversalState } from '@shared/engines';
 import { parseCommand, type Command, type CommandContext } from '@shared/commands';
 import type { StepEvent } from '@shared/llm/LLMProvider';
 import { declareMood, examGrade, inferMood, toneFor, type LiveSignal, type SessionSummary } from '@shared/profile';
@@ -317,8 +317,12 @@ export function usePractice({ exercise, examen, coop, onProgress, onFinish }: Op
   }, [exercise.titulo, say, update]);
 
   const ctx: CommandContext = useMemo(() => {
-    const c: CommandContext = { acciones: eng.acciones };
+    const c: CommandContext = { acciones: eng.acciones, opciones: eng.opciones?.(state) ?? null };
     if (exercise.grafo) c.nodes = exercise.grafo.nodos;
+    if (exercise.algoritmo === 'traversal') {
+      const t = state as TraversalState;
+      c.nodes = t.nodes.map((_, i) => etiquetaNodo(t, i));
+    }
     if (exercise.algoritmo === 'merge') {
       c.numberAction = (n: number) => {
         const s = state as { a: number[]; i: number; j: number; done: boolean };
@@ -362,7 +366,10 @@ export function usePractice({ exercise, examen, coop, onProgress, onFinish }: Op
       case 'turn-pass': return coop ? coop.turno('ceder') : say('info', 'Los turnos solo existen en salas cooperativas.');
       case 'ask': return void ask(cmd.text);
       case 'unknown': {
-        const ejemplos = eng.acciones.map((a) => ({ swap: '"intercambia"', skip: '"avanza"', left: '"izquierda"', right: '"derecha"', found: '"encontrado"', visit: '"visita B"' }[a]));
+        const ops = eng.opciones?.(state);
+        const ejemplos = ops?.length
+          ? ops.slice(0, 3).map((o) => `"${o.alias[0] ?? o.label}"`)
+          : eng.acciones.map((a) => ({ swap: '"intercambia"', skip: '"avanza"', left: '"izquierda"', right: '"derecha"', found: '"encontrado"', visit: exercise.algoritmo === 'traversal' ? '"visita 40"' : '"visita B"', pick: '' }[a])).filter(Boolean);
         return say('info', `No reconocí "${cmd.text}" como comando, así que la ciudad no cambió. Puedes decir ${ejemplos.join(', ')}, "dame una pista" o "¿qué puedo decir?".`);
       }
     }

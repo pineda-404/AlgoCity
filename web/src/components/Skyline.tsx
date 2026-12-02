@@ -3,6 +3,7 @@ import type { AlgorithmId } from '@shared/types';
 
 const COLOR: Record<AlgorithmId, string> = {
   bubble: 'var(--edif-2)', insertion: 'var(--verde)', binary: 'var(--azul)', dfs: 'var(--coral)', merge: 'var(--verde)', quick: 'var(--azul)', bst: 'var(--ambar)', bfs: 'var(--coral)', dijkstra: 'var(--asfalto)',
+  heap: 'var(--ambar)', hash: 'var(--azul)', traversal: 'var(--verde)', avl: 'var(--edif-2)', quadtree: 'var(--azul)', hanoi: 'var(--coral)', floyd: 'var(--verde)', shunting: 'var(--asfalto)',
 };
 
 /**

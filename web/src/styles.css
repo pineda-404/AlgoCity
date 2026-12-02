@@ -197,8 +197,9 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .animos button[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .insignia { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 2px solid var(--ambar); border-radius: 10px; background: var(--ambar-suave); }
 .insignia .icono { width: 34px; height: 34px; border-radius: 50%; background: var(--ambar); display: grid; place-items: center; color: #1d2430; font-weight: 800; flex: none; }
-.insignia.bloqueada { border-color: var(--linea); background: transparent; opacity: .6; }
-.insignia.bloqueada .icono { background: var(--linea); }
+.insignia.bloqueada { border-color: var(--linea); border-style: dashed; background: transparent; } /* sin opacidad: el texto mantiene contraste AA */
+.insignia.bloqueada b { color: var(--tenue); }
+.insignia.bloqueada .icono { background: var(--linea); color: var(--fg); }
 .alg-card { display: grid; gap: 10px; }
 .alg-card header { display: flex; gap: 10px; align-items: center; }
 .alg-ico { width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--verde-suave); }
@@ -329,3 +330,52 @@ details.plegable > summary:focus-visible { outline: 3px solid var(--ambar); outl
   .voz-flotante .voz-txt { display: none; }
   .voz-flotante .btn { flex: 1; }
 }
+
+/* Entrega sílabo: botones de cruces (recorridos) */
+.nodos-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; }
+.nodos-btns .btn { flex: 0 0 auto; min-width: 52px; }
+.familias { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.familias a { padding: 6px 12px; border: 2px solid var(--linea); border-radius: 999px; background: var(--tarjeta); color: var(--fg); text-decoration: none; font-weight: 700; font-size: .92rem; }
+.familias a:hover, .familias a:focus-visible { border-color: var(--verde); }
+.familia { margin-bottom: 26px; scroll-margin-top: 80px; }
+.familia-titulo { font-size: 1.3rem; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 3px solid var(--ambar); display: inline-block; }
+
+/* Entrega final · Cerrar sesión, menú móvil (Lab 13, rec. 2) y botones apilados (rec. 3) */
+.barra { position: relative; }
+.menu { display: flex; align-items: center; gap: 12px 16px; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
+.menu .barra-der { margin-left: auto; }
+.ctrl.salir { border-color: var(--coral); color: var(--coral); }
+.ctrl.salir:hover { background: var(--coral); color: #fff; }
+.menu-btn { display: inline-flex; align-items: center; gap: 6px; order: 3; }
+@media (max-width: 768px) {
+  .barra { flex-wrap: nowrap; gap: 8px; }
+  .barra .estado-red { margin-left: auto; order: 2; white-space: nowrap; }
+  .menu.movil { position: absolute; top: calc(100% + 3px); left: 0; right: 0; z-index: 40; flex-direction: column; align-items: stretch; gap: 10px;
+    background: var(--tarjeta); border: 2px solid var(--linea); border-radius: 0 0 14px 14px; padding: 12px; box-shadow: 0 14px 30px rgba(0,0,0,.25); }
+  .menu.movil[hidden] { display: none; }
+  .menu.movil .nav { order: 0; width: 100%; flex-direction: column; overflow: visible; margin: 0; padding: 0; }
+  .menu.movil .nav a { width: 100%; padding: 10px 14px; }
+  .menu.movil .barra-der { margin-left: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .menu.movil .barra-der .ctrl.salir, .menu.movil .barra-der .ctrl:nth-child(n+4) { grid-column: 1 / -1; }
+}
+.codigo-personal { font-family: var(--f-codigo); font-size: 2rem; font-weight: 800; letter-spacing: .12em; text-align: center; padding: 10px; border: 3px dashed var(--ambar); border-radius: 12px; background: var(--ambar-suave); color: var(--fg); }
+.estado-guardado { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--tenue); margin: 8px 0; }
+.punto.espera { background: var(--ambar); }
+@media (max-width: 640px) {
+  /* Botones de una tarjeta apilados con el mismo ancho y área táctil de 44 px (WCAG 2.1) */
+  .tarjeta > .fila:has(> .btn) { flex-direction: column; align-items: stretch; gap: .75rem; }
+  .tarjeta > .fila:has(> .btn) > .btn { width: 100%; min-height: 44px; justify-content: center; }
+}
+
+/* ------------------------------------------------ Esqueleto de carga (code splitting) */
+.esqueleto { display: grid; gap: 14px; padding: 8px 0 24px; }
+.esq-linea, .esq-bloque { border-radius: 10px; background: linear-gradient(90deg, var(--tarjeta) 0%, var(--linea) 50%, var(--tarjeta) 100%); background-size: 200% 100%; animation: esq 1.3s ease-in-out infinite; }
+.esq-linea { height: 18px; width: 60%; }
+.esq-linea.titulo { height: 34px; width: 45%; }
+.esq-linea.corta { width: 30%; }
+.esq-bloque { height: 180px; }
+.esq-bloque.bajo { height: 110px; }
+@keyframes esq { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq-linea, .esq-bloque { animation: none; } }
+.esq-bloque.esq-sala { height: 72px; }
+@media (max-width: 640px) { .esq-bloque.esq-sala { height: 110px; } }

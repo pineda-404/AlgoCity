@@ -5,12 +5,16 @@ import { ALGORITHMS, type ErrorType } from '@shared/types';
 import { useNav } from '../App';
 import { useStore } from '../state/store';
 import { Bar, Dialog, MOODS, fmtTiempo } from '../components/ui';
+import { CerrarSesion, EstadoGuardado } from '../components/Sesion';
+import { borrarPerfil } from '../state/sync';
 
 /** P10 · Mi perfil: progreso, errores, emociones, historial y control de mis datos (RF-13, RF-20). */
 export function Perfil() {
-  const { profile, setProfile, update } = useStore();
+  const { profile, setProfile, update, guardarAhora, sync } = useStore();
   const { go } = useNav();
   const [borrar, setBorrar] = useState(false);
+  const [salir, setSalir] = useState(false);
+  const [errorBorrar, setErrorBorrar] = useState('');
   const [nombre, setNombre] = useState(profile?.nombre ?? '');
   if (!profile) return null;
 
@@ -90,6 +94,23 @@ export function Perfil() {
         </div>
 
         <div className="pila">
+          <section className="tarjeta" aria-labelledby="t-cuenta">
+            <h2 id="t-cuenta">Mi cuenta</h2>
+            {profile.simulado ? (
+              <p className="tenue" style={{ fontSize: '.92rem' }}>Perfil simulado de demostración: no se guarda en el servidor.</p>
+            ) : (
+              <>
+                <p className="tenue" style={{ fontSize: '.92rem', marginBottom: 6 }}>Tu código personal para entrar desde otro dispositivo o después de cerrar sesión:</p>
+                <p className="codigo-personal">{profile.codigo ?? '…'}</p>
+              </>
+            )}
+            <EstadoGuardado />
+            <div className="fila">
+              {!profile.simulado && <button className="btn chico" onClick={() => void guardarAhora()} disabled={sync.estado === 'guardando'}>Guardar ahora</button>}
+              <button className="btn chico peligro" onClick={() => setSalir(true)}>Cerrar sesión</button>
+            </div>
+          </section>
+
           <section className="tarjeta" aria-labelledby="t-yo">
             <h2 id="t-yo">Mis datos</h2>
             <label className="campo">Nombre
@@ -98,7 +119,7 @@ export function Perfil() {
                 <button className="btn chico" disabled={!nombre.trim() || nombre === profile.nombre} onClick={() => update((p) => ({ ...p, nombre: nombre.trim() }))}>Guardar</button>
               </div>
             </label>
-            <p className="tenue" style={{ fontSize: '.9rem', margin: '10px 0' }}>Tu perfil se guarda solo en este dispositivo. AlgoCity nunca guarda tu voz: solo el texto de los comandos.</p>
+            <p className="tenue" style={{ fontSize: '.9rem', margin: '10px 0' }}>Tu perfil se guarda en este dispositivo y en la base de datos de AlgoCity. Nunca guardamos tu voz: solo el texto de los comandos.</p>
             <div className="fila">
               <button className="btn chico" onClick={descargar}>Descargar mis datos (JSON)</button>
               <button className="btn chico peligro" onClick={() => setBorrar(true)}>Borrar mis datos</button>
@@ -136,12 +157,22 @@ export function Perfil() {
         </div>
       </div>
 
+      {salir && <CerrarSesion onClose={() => setSalir(false)} onSalir={() => go('bienvenida')} />}
       {borrar && (
         <Dialog titulo="¿Borrar todos tus datos?" onClose={() => setBorrar(false)}>
-          <p style={{ marginBottom: 16 }}>Se eliminarán tu perfil, tu historial, tus insignias y tus preferencias de este dispositivo. No se puede deshacer. Te recomendamos descargar tus datos antes.</p>
+          <p style={{ marginBottom: 16 }}>Se eliminarán tu perfil, tu historial, tus insignias y tus preferencias de este dispositivo y del servidor. No se puede deshacer. Te recomendamos descargar tus datos antes.</p>
+          {errorBorrar && <p role="alert" style={{ color: 'var(--coral)', marginBottom: 12 }}>{errorBorrar}</p>}
           <div className="fila" style={{ justifyContent: 'flex-end' }}>
             <button className="btn" onClick={() => setBorrar(false)}>Cancelar</button>
-            <button className="btn peligro" onClick={() => { setProfile(null); go('bienvenida'); }}>Sí, borrar todo</button>
+            <button className="btn peligro" onClick={async () => {
+              try {
+                await borrarPerfil(profile);
+              } catch {
+                return setErrorBorrar('No se pudo borrar la copia del servidor (¿sin conexión?). Inténtalo cuando vuelvas a estar en línea.');
+              }
+              setProfile(null);
+              go('bienvenida');
+            }}>Sí, borrar todo</button>
           </div>
         </Dialog>
       )}

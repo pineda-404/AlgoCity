@@ -79,6 +79,8 @@ export interface Profile {
   insignias: string[];
   racha: { dias: number; ultimoDia: string | null };
   simulado?: boolean;
+  /** Código personal para volver a entrar desde otro dispositivo (lo asigna el servidor). */
+  codigo?: string;
 }
 
 export const DEFAULT_PREFS: Preferences = {
@@ -89,7 +91,7 @@ export const DEFAULT_PREFS: Preferences = {
 export function newProfile(nombre: string, rol: Profile['rol'] = 'estudiante', now = new Date()): Profile {
   return {
     version: 1,
-    id: `u-${now.getTime().toString(36)}`,
+    id: `u-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     nombre: nombre.trim() || 'Invitado',
     rol,
     nivel: 'basico',
@@ -237,7 +239,10 @@ export interface Recommendation {
   enfoque: ErrorType | null;
 }
 
-export const ORDEN_CURRICULAR: AlgorithmId[] = ['bubble', 'insertion', 'binary', 'merge', 'quick', 'bst', 'bfs', 'dfs', 'dijkstra'];
+export const ORDEN_CURRICULAR: AlgorithmId[] = [
+  'bubble', 'insertion', 'binary', 'hanoi', 'merge', 'quick', 'shunting', 'floyd', 'hash',
+  'bst', 'traversal', 'heap', 'avl', 'quadtree', 'bfs', 'dfs', 'dijkstra',
+];
 
 export function recommend(p: Profile): Recommendation {
   const recientes = p.sesiones.slice(-10);
@@ -270,6 +275,14 @@ function errorLabelCorto(e: ErrorType): string {
     'insertar-clave': 'decidir hasta dónde baja la clave',
     'buscar-mitad': 'elegir la mitad correcta',
     'visitar-profundidad': 'profundizar en el recorrido',
+    'hundir-heap': 'hundir en el montículo',
+    'mover-disco': 'mover los pisos de la torre',
+    'detectar-ciclo': 'detectar el ciclo',
+    precedencia: 'respetar la precedencia',
+    'orden-recorrido': 'seguir el orden del recorrido',
+    'rotacion-avl': 'elegir la rotación',
+    'sondeo-lineal': 'resolver colisiones',
+    'rango-quadtree': 'descartar barrios',
     'comando-no-valido': 'dar comandos',
   }[e];
 }

@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { huella, subirPerfil, type EstadoSync } from './sync';
 import { DEFAULT_PREFS, newProfile, type Profile, type SessionSummary } from '@shared/profile';
 import type { LearnerProfile } from '@shared/llm/LLMProvider';
 import type { ErrorType, Mood } from '@shared/types';
@@ -6,7 +7,10 @@ import usuarios from '../../../data/mock/usuarios.json';
 import sesiones from '../../../data/mock/sesiones.json';
 import { CATALOGO } from '@shared/exercises';
 
-/** Perfil persistente en el dispositivo (RF-13). No se guarda audio nunca (RNF-07). */
+/**
+ * Perfil persistente (RF-13): se guarda en el dispositivo y, además, en la base de datos del
+ * servidor (ver sync.ts y server/db.ts). No se guarda audio nunca (RNF-07).
+ */
 const KEY = 'algocity.perfil.v1';
 
 function load(): Profile | null {
@@ -33,6 +37,10 @@ interface Store {
   profile: Profile | null;
   setProfile: (p: Profile | null) => void;
   update: (fn: (p: Profile) => Profile) => void;
+  /** Estado de la copia en la base de datos del servidor. */
+  sync: EstadoSync;
+  /** Sube ya los cambios pendientes (por ejemplo, antes de cerrar sesión). */
+  guardarAhora: () => Promise<boolean>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -66,7 +74,67 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     root.dataset.movimiento = prefs.reducirMovimiento ? 'reducido' : '';
   }, [profile?.prefs]);
 
-  const value = useMemo(() => ({ profile, setProfile, update }), [profile, setProfile, update]);
+  // ---------------------------------------------------------- copia en el servidor
+  const [sync, setSync] = useState<EstadoSync>({ estado: 'pendiente' });
+  const subida = useRef<{ huella: string; id: string } | null>(null);
+  const enCurso = useRef<Promise<boolean> | null>(null);
+  const perfilRef = useRef(profile);
+  perfilRef.current = profile;
+
+  const guardarAhora = useCallback(async (): Promise<boolean> => {
+    if (enCurso.current) await enCurso.current;
+    const p = perfilRef.current;
+    if (!p) return true;
+    if (p.simulado) {
+      setSync({ estado: 'local' });
+      return true;
+    }
+    const h = huella(p);
+    if (subida.current?.id === p.id && subida.current.huella === h && p.codigo) return true;
+    const tarea = (async () => {
+      setSync({ estado: 'guardando' });
+      try {
+        const r = await subirPerfil(p);
+        subida.current = { huella: h, id: p.id };
+        setSync({ estado: 'guardado', cuando: r.guardado });
+        if (p.codigo !== r.codigo) {
+          setProfileState((prev) => {
+            if (!prev || prev.id !== p.id) return prev;
+            const next = { ...prev, codigo: r.codigo };
+            save(next);
+            return next;
+          });
+        }
+        return true;
+      } catch (err) {
+        setSync({ estado: 'error', mensaje: navigator.onLine ? (err as Error).message : 'Sin conexión: se guardará al volver a estar en línea.' });
+        return false;
+      } finally {
+        enCurso.current = null;
+      }
+    })();
+    enCurso.current = tarea;
+    return tarea;
+  }, []);
+
+  // Cada cambio del perfil se sube un segundo después (agrupa ráfagas de cambios).
+  useEffect(() => {
+    if (!profile) return;
+    if (profile.simulado) return setSync({ estado: 'local' });
+    if (subida.current?.id === profile.id && subida.current.huella === huella(profile) && profile.codigo) return;
+    setSync((s) => (s.estado === 'guardando' ? s : { estado: 'pendiente' }));
+    const t = setTimeout(() => void guardarAhora(), 1000);
+    return () => clearTimeout(t);
+  }, [profile, guardarAhora]);
+
+  // Al recuperar la conexión se reintenta.
+  useEffect(() => {
+    const on = () => void guardarAhora();
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
+  }, [guardarAhora]);
+
+  const value = useMemo(() => ({ profile, setProfile, update, sync, guardarAhora }), [profile, setProfile, update, sync, guardarAhora]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

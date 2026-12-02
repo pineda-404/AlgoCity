@@ -66,12 +66,26 @@ export function Salas() {
       {error && <div className="aviso" role="alert">{error}</div>}
       <div className="dos">
         <div className="pila">
+          <section className="tarjeta" aria-labelledby="t-cod">
+            <h2 id="t-cod">Unirme con código</h2>
+            <div className="fila">
+              <label className="sr-only" htmlFor="cod">Código</label>
+              <input id="cod" className="input mono" style={{ flex: 1, textTransform: 'uppercase' }} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="URB-4821" maxLength={8} />
+              <button className="btn" onClick={() => codigo.trim() && go('sala', codigo.trim().toUpperCase())}>Unirme</button>
+            </div>
+          </section>
           <section className="tarjeta" aria-labelledby="t-lista">
             <div className="fila" style={{ justifyContent: 'space-between' }}>
               <h2 id="t-lista">Salas abiertas</h2>
               <button className="btn chico fantasma" onClick={cargar}>Actualizar</button>
             </div>
-            {salas === null && !error && <p className="tenue">Cargando…</p>}
+            {salas === null && !error && (
+              // Filas de esqueleto con la altura de las salas: la lista no empuja el resto al llegar (CLS).
+              <div className="pila" style={{ marginTop: 8 }} role="status">
+                <span className="sr-only">Cargando salas…</span>
+                {[0, 1, 2].map((k) => <div key={k} className="esq-bloque esq-sala" />)}
+              </div>
+            )}
             {salas?.length === 0 && <p className="vacio">No hay salas abiertas. ¡Crea la primera!</p>}
             <div className="pila" style={{ marginTop: 8 }}>
               {salas?.map((s) => (
@@ -86,14 +100,6 @@ export function Salas() {
                   </span>
                 </button>
               ))}
-            </div>
-          </section>
-          <section className="tarjeta" aria-labelledby="t-cod">
-            <h2 id="t-cod">Unirme con código</h2>
-            <div className="fila">
-              <label className="sr-only" htmlFor="cod">Código</label>
-              <input id="cod" className="input mono" style={{ flex: 1, textTransform: 'uppercase' }} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="URB-4821" maxLength={8} />
-              <button className="btn" onClick={() => codigo.trim() && go('sala', codigo.trim().toUpperCase())}>Unirme</button>
             </div>
           </section>
         </div>

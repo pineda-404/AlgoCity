@@ -3,6 +3,7 @@ import { newProfile } from '@shared/profile';
 import { useNav } from '../App';
 import { profileFromMock, useStore, USUARIOS_SIMULADOS } from '../state/store';
 import { Skyline } from '../components/Skyline';
+import { bajarPerfil } from '../state/sync';
 
 /** P01 · Bienvenida: entrar como invitado, con un perfil simulado o con un código de sala (RF-01). */
 export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
@@ -13,6 +14,24 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
   const [simulado, setSimulado] = useState(USUARIOS_SIMULADOS[0]?.id ?? '');
   const [codigo, setCodigo] = useState(codigoSala ?? '');
   const [error, setError] = useState('');
+  const [personal, setPersonal] = useState('');
+  const [errorPersonal, setErrorPersonal] = useState('');
+  const [entrando, setEntrando] = useState(false);
+
+  const entrarConCodigo = async () => {
+    const c = personal.trim().toUpperCase();
+    if (!/^[A-Z]{3}-\d{4}$/.test(c)) return setErrorPersonal('Tu código personal tiene la forma ANA-4821 (tres letras, guion y cuatro números).');
+    setEntrando(true);
+    try {
+      const p = await bajarPerfil(c);
+      setProfile(p);
+      go(codigoSala ? 'sala' : 'inicio', codigoSala);
+    } catch (err) {
+      setErrorPersonal((err as Error).message);
+    } finally {
+      setEntrando(false);
+    }
+  };
 
   const empezar = () => {
     setProfile(newProfile(nombre || 'Invitado', rol));
@@ -51,7 +70,7 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
           {profile ? (
             <div className="fila">
               <button className="btn prim" onClick={() => go(codigoSala ? 'sala' : 'inicio', codigoSala)}>Continuar como {profile.nombre}</button>
-              <button className="btn fantasma" onClick={() => setProfile(null)}>Usar otro perfil</button>
+              <button className="btn fantasma" onClick={() => go('perfil')}>Cerrar sesión desde Mi perfil</button>
             </div>
           ) : (
             <div className="pila" style={{ maxWidth: 520 }}>
@@ -70,7 +89,7 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
               <div className="fila">
                 <button className="btn prim" onClick={empezar}>Empezar</button>
               </div>
-              <p className="tenue" style={{ fontSize: '.9rem' }}>Tu perfil se guarda solo en este dispositivo. Nunca guardamos tu voz: solo el texto de los comandos.</p>
+              <p className="tenue" style={{ fontSize: '.9rem' }}>Tu progreso se guarda en este dispositivo y en el servidor, con un código personal para volver a entrar. Nunca guardamos tu voz: solo el texto de los comandos.</p>
             </div>
           )}
         </div>
@@ -80,6 +99,19 @@ export function Bienvenida({ codigoSala }: { codigoSala?: string }) {
       </section>
 
       <div className="rejilla" style={{ marginTop: 28 }}>
+        {!profile && (
+          <section className="tarjeta" aria-labelledby="t-cuenta">
+            <h2 id="t-cuenta">Ya tengo un código personal</h2>
+            <p className="tenue" style={{ marginBottom: 10 }}>Recupera tu progreso en este dispositivo.</p>
+            <div className="fila">
+              <label className="sr-only" htmlFor="personal">Código personal</label>
+              <input id="personal" className="input" style={{ flex: 1, textTransform: 'uppercase' }} value={personal} onChange={(e) => { setPersonal(e.target.value); setErrorPersonal(''); }}
+                onKeyDown={(e) => e.key === 'Enter' && void entrarConCodigo()} placeholder="ANA-4821" maxLength={8} autoComplete="off" />
+              <button className="btn" onClick={() => void entrarConCodigo()} disabled={entrando}>{entrando ? 'Buscando…' : 'Entrar'}</button>
+            </div>
+            {errorPersonal && <p role="alert" style={{ color: 'var(--coral)', marginTop: 8 }}>{errorPersonal}</p>}
+          </section>
+        )}
         <section className="tarjeta" aria-labelledby="t-sala">
           <h2 id="t-sala">Tengo un código de sala</h2>
           <p className="tenue" style={{ marginBottom: 10 }}>Únete a la sala de tu clase o de tus compañeros.</p>

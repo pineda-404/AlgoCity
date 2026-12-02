@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { Mood } from '@shared/types';
 import { commandHelp } from '@shared/commands';
 import type { ActionKind } from '@shared/types';
+import type { Opcion } from '@shared/engines';
 
 export function Dialog({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -25,7 +26,7 @@ export function Dialog({ titulo, onClose, children }: { titulo: string; onClose:
   );
 }
 
-export function HelpDialog({ acciones, nodo, onClose }: { acciones: ActionKind[]; nodo?: string; onClose: () => void }) {
+export function HelpDialog({ acciones, nodo, opciones, onClose }: { acciones: ActionKind[]; nodo?: string; opciones?: Opcion[] | null; onClose: () => void }) {
   return (
     <Dialog titulo="¿Qué puedo decir?" onClose={onClose}>
       <p className="tenue" style={{ marginBottom: 12 }}>Dilo con el micrófono, escríbelo o usa el atajo de teclado. Todos hacen lo mismo.</p>
@@ -33,7 +34,7 @@ export function HelpDialog({ acciones, nodo, onClose }: { acciones: ActionKind[]
         <table className="tabla">
           <thead><tr><th>Di o escribe</th><th>Qué hace</th><th>Atajo</th></tr></thead>
           <tbody>
-            {commandHelp(acciones, nodo).map((c) => (
+            {commandHelp(acciones, nodo, opciones).map((c) => (
               <tr key={c.frase}><td><b>“{c.frase}”</b></td><td>{c.efecto}</td><td>{c.atajo ? <kbd>{c.atajo}</kbd> : '—'}</td></tr>
             ))}
             <tr><td><b>Micrófono</b></td><td>Empieza o detiene la escucha</td><td><kbd>M</kbd></td></tr>

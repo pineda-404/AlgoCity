@@ -1,5 +1,6 @@
 import catalogo from '../data/mock/ejercicios.json';
 import type { AlgorithmId, ErrorType, Exercise, GraphData, GraphEdge, Level } from './types';
+import { expresionValida, tokenizar } from './engines/shunting';
 
 export const CATALOGO: Exercise[] = (catalogo as Exercise[]).map((e) => ({ ...e, origen: 'catalogo' }));
 
@@ -13,6 +14,14 @@ export const NOMBRES: Record<AlgorithmId, string> = {
   bfs: 'BFS',
   dfs: 'DFS',
   dijkstra: 'Dijkstra',
+  heap: 'Heap Sort',
+  hash: 'Hash con sondeo lineal',
+  traversal: 'Recorridos de árboles',
+  avl: 'Rotaciones AVL',
+  quadtree: 'Quadtree (rango)',
+  hanoi: 'Torres de Hanói',
+  floyd: 'Floyd (liebre y tortuga)',
+  shunting: 'Shunting-Yard',
 };
 
 export const ERROR_LABEL: Record<ErrorType, string> = {
@@ -25,6 +34,14 @@ export const ERROR_LABEL: Record<ErrorType, string> = {
   'insertar-clave': 'Decidir hasta dónde baja la clave',
   'buscar-mitad': 'Elegir la mitad en la búsqueda',
   'visitar-profundidad': 'Profundizar en el recorrido',
+  'hundir-heap': 'Hundir en el montículo',
+  'mover-disco': 'Elegir el movimiento de la torre',
+  'detectar-ciclo': 'Detectar el ciclo',
+  precedencia: 'Respetar la precedencia',
+  'orden-recorrido': 'Seguir el orden del recorrido',
+  'rotacion-avl': 'Elegir la rotación AVL',
+  'sondeo-lineal': 'Resolver colisiones',
+  'rango-quadtree': 'Descartar barrios del quadtree',
   'comando-no-valido': 'Comando no válido',
 };
 
@@ -38,6 +55,14 @@ export const ERROR_ALGO: Record<ErrorType, AlgorithmId | null> = {
   'insertar-clave': 'insertion',
   'buscar-mitad': 'binary',
   'visitar-profundidad': 'dfs',
+  'hundir-heap': 'heap',
+  'mover-disco': 'hanoi',
+  'detectar-ciclo': 'floyd',
+  precedencia: 'shunting',
+  'orden-recorrido': 'traversal',
+  'rotacion-avl': 'avl',
+  'sondeo-lineal': 'hash',
+  'rango-quadtree': 'quadtree',
   'comando-no-valido': null,
 };
 
@@ -83,6 +108,78 @@ export function generateVariant(alg: AlgorithmId, nivel: Level, weakSpots: Error
     let objetivo = datos[int(0, datos.length - 1)];
     if (ausente) for (let v = 2; v < 99; v++) if (!valores.has(v)) { objetivo = v; break; }
     return { ...base, algoritmo: 'binary', titulo: 'Edificio por encontrar', metafora: ausente ? '¿Está o no está? Revisa con cuidado cada mitad.' : 'Una avenida ordenada generada para ti.', datos, objetivo };
+  }
+
+  const distintos = (k: number, a: number, b: number) => {
+    const v = new Set<number>();
+    while (v.size < k) v.add(int(a, b));
+    return [...v];
+  };
+
+  if (alg === 'heap') {
+    const cerca = weakSpots.includes('hundir-heap');
+    const datos = cerca ? Array.from({ length: n }, () => int(3, 9)) : distintos(n, 1, 60);
+    return { ...base, algoritmo: 'heap', titulo: 'Montículo nuevo', metafora: cerca ? 'Torres de alturas parecidas: mira bien cuál es el hijo mayor.' : 'Un montículo de torres generado para ti.', datos };
+  }
+
+  if (alg === 'hash') {
+    const tamano = nivel === 'basico' ? 7 : nivel === 'intermedio' ? 11 : 13;
+    const k = nivel === 'basico' ? 5 : nivel === 'intermedio' ? 8 : 10;
+    // Para practicar colisiones se eligen claves que caen en pocos lotes.
+    const choques = weakSpots.includes('sondeo-lineal');
+    const casas = choques ? [int(0, tamano - 1), int(0, tamano - 1)] : null;
+    const usados = new Set<number>();
+    const datos: number[] = [];
+    while (datos.length < k) {
+      const x = casas ? casas[datos.length % 2] + tamano * int(1, 8) : int(1, 99);
+      if (!usados.has(x)) {
+        usados.add(x);
+        datos.push(x);
+      }
+    }
+    return { ...base, algoritmo: 'hash', titulo: 'Calle por llenar', metafora: choques ? 'Muchas claves comparten lote: prepárate para colisiones.' : 'Una calle de lotes generada para ti.', datos, tamano };
+  }
+
+  if (alg === 'traversal' || alg === 'avl') {
+    const inserciones = distintos(n + (alg === 'avl' ? 1 : 0), 5, 95);
+    if (alg === 'avl' && weakSpots.includes('rotacion-avl')) inserciones.sort((a, b) => a - b); // fuerza rotaciones
+    const recorridos = ['preorden', 'inorden', 'postorden'] as const;
+    return alg === 'traversal'
+      ? { ...base, algoritmo: 'traversal', titulo: 'Inspección nueva', metafora: 'Un sistema de avenidas generado para ti.', inserciones, recorrido: recorridos[int(0, 2)] }
+      : { ...base, algoritmo: 'avl', titulo: 'Avenidas por balancear', metafora: 'Valores generados para ti: mantén el árbol parejo.', inserciones };
+  }
+
+  if (alg === 'quadtree') {
+    const nombres = ['Mercado', 'Parque', 'Museo', 'Hospital', 'Colegio', 'Teatro', 'Estación', 'Plaza', 'Banco', 'Iglesia'];
+    const puntos = nombres.slice(0, Math.min(10, n + 1)).map((id) => ({ id, x: int(4, 96), y: int(4, 96) }));
+    const x0 = int(10, 45), y0 = int(10, 45);
+    return { ...base, algoritmo: 'quadtree', titulo: 'Zona por revisar', metafora: 'Lugares y zona de búsqueda generados para ti.', puntos, rango: [x0, y0, x0 + int(25, 45), y0 + int(25, 45)] };
+  }
+
+  if (alg === 'hanoi') {
+    const discos = nivel === 'basico' ? 3 : nivel === 'intermedio' ? 4 : 5;
+    return { ...base, algoritmo: 'hanoi', titulo: `Mudanza de ${discos} pisos`, metafora: `Una torre de ${discos} pisos: ${2 ** discos - 1} movimientos como mínimo.`, discos };
+  }
+
+  if (alg === 'floyd') {
+    const largo = n + 1;
+    const etiquetas = 'ABCDEFGHIJKL'.slice(0, largo).split('');
+    const sin = !weakSpots.includes('detectar-ciclo') && r() < 0.25;
+    return { ...base, algoritmo: 'floyd', titulo: sin ? 'Avenida por revisar' : 'Circuito escondido', metafora: '¿Tiene circuito esta avenida? Usa la liebre y la tortuga.', etiquetas, cicloEn: sin ? null : int(0, largo - 2) };
+  }
+
+  if (alg === 'shunting') {
+    const ops = weakSpots.includes('precedencia') ? ['+', '*', '-', '/', '^'] : ['+', '-', '*', '/'];
+    const partes: string[] = [String(int(1, 9))];
+    const k = nivel === 'basico' ? 2 : nivel === 'intermedio' ? 3 : 4;
+    for (let j = 0; j < k; j++) partes.push(ops[int(0, ops.length - 1)], String(int(1, 9)));
+    if (nivel !== 'basico') {
+      // Paréntesis alrededor de una suma o resta.
+      const i = 2 * int(0, k - 1);
+      partes.splice(i + 3, 0, ')');
+      partes.splice(i, 0, '(');
+    }
+    return { ...base, algoritmo: 'shunting', titulo: 'Tren por ordenar', metafora: 'Una expresión generada para ti.', expresion: partes.join(' ') };
   }
 
   if (alg === 'bubble' || alg === 'insertion' || alg === 'quick' || alg === 'merge') {
@@ -152,6 +249,64 @@ export interface ParseResult {
 /** Convierte lo que escribe el estudiante (su práctica, su tarea) en un ejercicio. */
 export function parseCustom(alg: AlgorithmId, texto: string, inicio?: string, destino?: string): ParseResult {
   const id = `propio-${alg}-${Date.now()}`;
+  const base: Exercise = { id, algoritmo: alg, titulo: 'Tus datos', metafora: 'Ejercicio armado con tus propios datos.', nivel: 'intermedio', origen: 'propio' };
+  const numeros = (t: string) => (t.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  if (alg === 'hanoi') {
+    const d = numeros(texto)[0];
+    if (!d || d < 1 || d > 6 || !Number.isInteger(d)) return { ok: false, error: 'Escribe cuántos pisos tiene la torre (de 1 a 6).' };
+    return { ok: true, exercise: { ...base, discos: d, metafora: `Tu torre de ${d} pisos.` } };
+  }
+  if (alg === 'shunting') {
+    const tokens = tokenizar(texto);
+    if (!expresionValida(tokens)) return { ok: false, error: 'La expresión no es válida. Usa números, + - * / ^ y paréntesis, por ejemplo: (2 + 3) * 4' };
+    if (tokens.length > 21) return { ok: false, error: 'Usa una expresión más corta (hasta 21 símbolos).' };
+    return { ok: true, exercise: { ...base, expresion: tokens.join(' ') } };
+  }
+  if (alg === 'floyd') {
+    const nums = numeros(texto);
+    const largo = nums[0];
+    if (!largo || largo < 2 || largo > 12 || !Number.isInteger(largo)) return { ok: false, error: 'Escribe cuántas cuadras tiene la avenida (de 2 a 12).' };
+    const destinoTxt = (inicio ?? '').trim();
+    let cicloEn: number | null = null;
+    if (destinoTxt) {
+      const c = Number(destinoTxt);
+      if (!Number.isInteger(c) || c < 1 || c > largo) return { ok: false, error: `La cuadra de regreso debe ser un número de 1 a ${largo} (o déjala vacía si no hay ciclo).` };
+      cicloEn = c - 1;
+    }
+    const etiquetas = 'ABCDEFGHIJKL'.slice(0, largo).split('');
+    return { ok: true, exercise: { ...base, etiquetas, cicloEn, metafora: cicloEn === null ? 'Tu avenida, sin regreso.' : `Tu avenida: la última cuadra regresa a ${etiquetas[cicloEn]}.` } };
+  }
+  if (alg === 'quadtree') {
+    const puntos: { id: string; x: number; y: number }[] = [];
+    for (const l of texto.split(/\n|;/).map((x) => x.trim()).filter(Boolean)) {
+      const m = l.match(/^(.*?)[\s,:]+(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)$/);
+      if (!m) return { ok: false, error: `No entiendo la línea "${l}". Usa: Nombre x y (por ejemplo: Biblioteca 40 80).` };
+      const [x, y] = [Number(m[2]), Number(m[3])];
+      if (x < 0 || x > 100 || y < 0 || y > 100) return { ok: false, error: 'Las coordenadas van de 0 a 100.' };
+      if (puntos.some((p) => p.x === x && p.y === y)) return { ok: false, error: 'Dos lugares no pueden estar en el mismo punto.' };
+      puntos.push({ id: m[1].trim() || `P${puntos.length + 1}`, x, y });
+    }
+    if (puntos.length < 2 || puntos.length > 12) return { ok: false, error: 'Escribe entre 2 y 12 lugares, uno por línea.' };
+    const r = numeros(inicio ?? '');
+    if (r.length !== 4 || r[0] >= r[2] || r[1] >= r[3]) return { ok: false, error: 'Escribe la zona como x0 y0 x1 y1 (por ejemplo: 20 20 60 70).' };
+    return { ok: true, exercise: { ...base, puntos, rango: [r[0], r[1], r[2], r[3]] } };
+  }
+  if (alg === 'heap' || alg === 'hash' || alg === 'traversal' || alg === 'avl') {
+    const nums = numeros(texto);
+    if (nums.length < 2) return { ok: false, error: 'Escribe al menos 2 números separados por comas o espacios.' };
+    if (nums.length > 12) return { ok: false, error: 'Usa como máximo 12 números para que la ciudad se vea bien.' };
+    if (nums.some((x) => Math.abs(x) > 999 || !Number.isInteger(x))) return { ok: false, error: 'Usa números enteros entre -999 y 999.' };
+    if (alg !== 'heap' && new Set(nums).size !== nums.length) return { ok: false, error: 'No repitas números: cada clave debe ser distinta.' };
+    if (alg === 'heap') return { ok: true, exercise: { ...base, datos: nums } };
+    if (alg === 'hash') {
+      const m = Number(inicio || 0) || Math.max(7, nums.length + 2);
+      if (!Number.isInteger(m) || m <= nums.length || m > 20) return { ok: false, error: `El tamaño de la tabla debe ser un entero mayor que la cantidad de claves (${nums.length}) y como máximo 20.` };
+      return { ok: true, exercise: { ...base, datos: nums, tamano: m } };
+    }
+    if (alg === 'avl') return { ok: true, exercise: { ...base, inserciones: nums } };
+    const rec = (['preorden', 'inorden', 'postorden'] as const).find((x) => (inicio ?? '').toLowerCase().startsWith(x.slice(0, 3))) ?? 'inorden';
+    return { ok: true, exercise: { ...base, inserciones: nums, recorrido: rec } };
+  }
   if (alg === 'bubble' || alg === 'insertion' || alg === 'merge' || alg === 'quick' || alg === 'bst' || alg === 'binary') {
     const nums = (texto.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
     if (nums.length < 2) return { ok: false, error: 'Escribe al menos 2 números separados por comas o espacios.' };
@@ -210,6 +365,22 @@ export function parseCustom(alg: AlgorithmId, texto: string, inicio?: string, de
 /** Valida una variante que propone el LLM antes de usarla (nunca se confía a ciegas). */
 export function validateExercise(ex: Partial<Exercise>, alg: AlgorithmId): ex is Exercise {
   if (!ex || ex.algoritmo !== alg) return false;
+  const enteros = (a: unknown, min: number, max: number): a is number[] => Array.isArray(a) && a.length >= min && a.length <= max && a.every((x) => Number.isInteger(x) && Math.abs(x) <= 999);
+  if (alg === 'hanoi') return Number.isInteger(ex.discos) && ex.discos! >= 1 && ex.discos! <= 6;
+  if (alg === 'shunting') return typeof ex.expresion === 'string' && expresionValida(tokenizar(ex.expresion)) && tokenizar(ex.expresion).length <= 25;
+  if (alg === 'floyd') {
+    const n = ex.etiquetas?.length ?? 0;
+    return n >= 2 && n <= 12 && new Set(ex.etiquetas).size === n && (ex.cicloEn === null || ex.cicloEn === undefined || (Number.isInteger(ex.cicloEn) && ex.cicloEn >= 0 && ex.cicloEn < n));
+  }
+  if (alg === 'heap') return enteros(ex.datos, 3, 12);
+  if (alg === 'hash') return enteros(ex.datos, 2, 12) && new Set(ex.datos).size === ex.datos.length && Number.isInteger(ex.tamano) && ex.tamano! > ex.datos.length && ex.tamano! <= 20;
+  if (alg === 'traversal' || alg === 'avl') return enteros(ex.inserciones, 3, 12) && new Set(ex.inserciones).size === ex.inserciones.length && (alg === 'avl' || ['preorden', 'inorden', 'postorden'].includes(ex.recorrido ?? ''));
+  if (alg === 'quadtree') {
+    const p = ex.puntos, r = ex.rango;
+    return Array.isArray(p) && p.length >= 2 && p.length <= 12 && p.every((q) => typeof q.id === 'string' && q.x >= 0 && q.x <= 100 && q.y >= 0 && q.y <= 100)
+      && new Set(p.map((q) => `${q.x},${q.y}`)).size === p.length
+      && Array.isArray(r) && r.length === 4 && r[0] < r[2] && r[1] < r[3];
+  }
   if (alg === 'bst') return Array.isArray(ex.inserciones) && ex.inserciones.length >= 3 && ex.inserciones.length <= 12 && ex.inserciones.every(Number.isFinite);
   if (alg === 'binary') {
     const d = ex.datos;

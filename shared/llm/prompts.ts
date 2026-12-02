@@ -56,13 +56,23 @@ export function buildPrompt(kind: PromptKind, d: Any): string {
     }
     case 'variant': {
       const r = d.req;
-      const forma = r.algorithm === 'bst'
+      const formas: Partial<Record<typeof r.algorithm, string>> = {
+        heap: '{"titulo": string, "metafora": string, "datos": number[] (5 a 9 enteros entre 1 y 99)}',
+        hash: '{"titulo": string, "metafora": string, "datos": number[] (5 a 9 enteros distintos entre 1 y 99), "tamano": number (primo mayor que la cantidad de datos, máximo 17)}',
+        traversal: '{"titulo": string, "metafora": string, "inserciones": number[] (6 a 9 enteros distintos entre 1 y 99), "recorrido": "preorden" | "inorden" | "postorden"}',
+        avl: '{"titulo": string, "metafora": string, "inserciones": number[] (5 a 8 enteros distintos entre 1 y 99 que provoquen rotaciones)}',
+        quadtree: '{"titulo": string, "metafora": string, "puntos": [{"id": string, "x": 0-100, "y": 0-100}] (5 a 9 lugares en puntos distintos), "rango": [x0, y0, x1, y1]}',
+        hanoi: '{"titulo": string, "metafora": string, "discos": number (3 a 5)}',
+        floyd: '{"titulo": string, "metafora": string, "etiquetas": string[] (5 a 10 nombres distintos), "cicloEn": number | null (índice al que regresa el último, o null)}',
+        shunting: '{"titulo": string, "metafora": string, "expresion": string (expresión infija con números de una cifra, + - * / ^ y paréntesis, símbolos separados por espacios)}',
+      };
+      const forma = formas[r.algorithm] ?? (r.algorithm === 'bst'
         ? '{"titulo": string, "metafora": string, "inserciones": number[] (6 a 10 enteros distintos entre 1 y 99)}'
         : r.algorithm === 'binary'
           ? '{"titulo": string, "metafora": string, "datos": number[] (6 a 10 enteros distintos entre 1 y 99, ordenados de menor a mayor), "objetivo": number}'
         : r.algorithm === 'bfs' || r.algorithm === 'dfs' || r.algorithm === 'dijkstra'
           ? `{"titulo": string, "metafora": string, "grafo": {"nodos": string[] (4 a 8 letras), "aristas": [[u, v${r.algorithm === 'dijkstra' ? ', minutos (1-9)' : ''}], ...] (grafo conexo)}, "inicio": string, "destino": string}`
-          : '{"titulo": string, "metafora": string, "datos": number[] (5 a 9 enteros entre 1 y 99)}';
+          : '{"titulo": string, "metafora": string, "datos": number[] (5 a 9 enteros entre 1 y 99)}');
       return `Crea un ejercicio de ${r.algorithm} de nivel ${r.level} con una metáfora urbana breve. Debe entrenar especialmente estos errores del estudiante: ${r.weakSpots.join(', ') || 'ninguno en particular'} (por ejemplo, valores parecidos o repetidos si falla al comparar, o empates de distancia si falla al elegir estaciones).\nResponde SOLO con JSON con esta forma: ${forma}`;
     }
   }

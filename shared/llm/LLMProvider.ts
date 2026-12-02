@@ -188,6 +188,14 @@ const REGLA: Record<AlgorithmId, string> = {
   bfs: 'BFS visita primero la estación que está al frente de la cola: así termina un nivel antes de pasar al siguiente.',
   dfs: 'DFS avanza siempre a una vecina sin visitar de la estación actual y solo regresa cuando no hay salida.',
   dijkstra: 'Dijkstra fija la estación sin fijar con menor tiempo conocido: ningún camino por otra estación puede mejorarlo.',
+  heap: 'En Heap Sort cada padre debe ser mayor que sus hijos: si su hijo mayor lo supera, se intercambian (el padre se hunde).',
+  hash: 'Con sondeo lineal la clave va a x mod m; si ese lote está ocupado, se prueba el siguiente hasta hallar uno libre.',
+  traversal: 'Preorden: cruce, izquierda, derecha. Inorden: izquierda, cruce, derecha. Postorden: izquierda, derecha, cruce.',
+  avl: 'Un AVL exige factor de balance −1, 0 o 1 en cada cruce; si uno llega a ±2 se rota según el camino del nuevo valor (LL, RR, LR o RL).',
+  quadtree: 'En la búsqueda por rango se descarta un barrio completo si no toca la zona; si la toca, se exploran sus sub-barrios.',
+  hanoi: 'En Hanói nunca va un piso ancho sobre uno angosto; el piso más angosto se mueve un turno sí y otro no, siempre en el mismo sentido.',
+  floyd: 'Floyd mueve la tortuga 1 y la liebre 2: si hay ciclo, la liebre termina alcanzándola; si no, llega al final.',
+  shunting: 'Shunting-Yard: los números van a la salida; un operador saca de la pila a los de mayor o igual precedencia y luego espera.',
 };
 
 /** Último eslabón: textos predefinidos, siempre disponible y sin red (RF-22). */
@@ -218,6 +226,14 @@ export class CannedProvider implements LLMProvider {
     if (/frente|fusion|merge/.test(q)) return 'Cada barrio ya está ordenado, así que su edificio del frente es el más bajo de ese barrio. Por eso el más bajo de todos los que faltan tiene que ser uno de los dos frentes: basta compararlos.';
     if (/pila/.test(q)) return 'En DFS la pila guarda el camino del explorador: siempre se avanza desde la cima y, si no hay vecinas nuevas, se desapila para regresar.';
     if (/medio|mitad/.test(q)) return 'En la búsqueda binaria el medio es (bajo + alto) / 2. Si el objetivo es menor que A[medio] se descarta la mitad derecha; si es mayor, la izquierda.';
+    if (/hund|monticulo|heap/.test(q)) return 'Hundir un padre es compararlo con su hijo mayor y bajarlo mientras sea menor: así el montículo recupera la regla "padre ≥ hijos".';
+    if (/colisi|sonde|mod/.test(q)) return 'Hay colisión cuando el lote x mod m ya está ocupado. El sondeo lineal prueba el lote siguiente (y vuelve al 0 al final) hasta hallar uno libre.';
+    if (/rotaci|balance|avl/.test(q)) return 'El factor de balance es altura izquierda menos altura derecha. Si llega a +2 o −2, se rota: simple si el nuevo valor bajó en línea recta (LL o RR) y doble si hizo zigzag (LR o RL).';
+    if (/preorden|inorden|postorden|recorrido/.test(q)) return 'Preorden anota el cruce antes de sus avenidas; inorden, entre la izquierda y la derecha; postorden, después de las dos.';
+    if (/precedencia|operador|parentesis|paréntesis/.test(q)) return 'La precedencia dice qué operación va primero: ^ antes que * y /, y estos antes que + y −. Un operador saca de la pila a los de mayor (o igual, si asocia a la izquierda) precedencia.';
+    if (/liebre|tortuga|ciclo/.test(q)) return 'Dentro del ciclo la liebre se acerca a la tortuga una cuadra por turno, así que no puede saltársela: tarde o temprano caen en la misma cuadra.';
+    if (/disco|piso|torre|hanoi|hanói/.test(q)) return 'Para mover n pisos de A a C: se mueven n − 1 a B, el más ancho a C y luego los n − 1 de B a C. Por eso la cantidad de movimientos se duplica con cada piso.';
+    if (/cuadrante|barrio|zona|rango/.test(q)) return 'Un barrio toca la zona si se superponen en x y también en y. Si no la toca, ninguno de sus lugares puede estar dentro y se descarta completo.';
     if (/cola/.test(q)) return 'En BFS la cola guarda las estaciones descubiertas en el orden en que se descubrieron; siempre se visita primero la que llegó antes.';
     if (/complejidad|big ?o|eficien/.test(q)) {
       return {
@@ -230,6 +246,14 @@ export class CannedProvider implements LLMProvider {
         bst: 'Insertar en un BST cuesta O(altura): O(log n) si está balanceado y O(n) si crece como una sola avenida.',
         bfs: 'BFS cuesta O(V + E): visita cada estación y revisa cada tramo una vez.',
         dijkstra: 'Dijkstra con cola de prioridad cuesta O((V + E) log V). No funciona con tramos de duración negativa.',
+        heap: 'Heap Sort cuesta O(n log n) siempre y ordena en el mismo arreglo (memoria O(1)); construir el montículo cuesta solo O(n).',
+        hash: 'Insertar y buscar con hash cuesta O(1) en promedio; con sondeo lineal empeora a medida que se llena la tabla (factor de carga alto).',
+        traversal: 'Cualquier recorrido visita cada cruce una vez: O(n) tiempo y O(altura) de memoria para la recursión.',
+        avl: 'En un AVL la altura es O(log n), así que insertar y buscar cuestan O(log n); cada rotación es O(1).',
+        quadtree: 'Una búsqueda por rango en un quadtree balanceado cuesta en promedio O(√n + k), con k lugares encontrados, en vez de revisar los n.',
+        hanoi: 'Hanói necesita 2^n − 1 movimientos: con 4 pisos son 15 y con 20 pisos más de un millón. Es exponencial.',
+        floyd: 'Floyd cuesta O(n) pasos y solo O(1) de memoria: no necesita marcar los nodos visitados.',
+        shunting: 'Shunting-Yard lee cada símbolo una vez y cada operador entra y sale de la pila una vez: O(n).',
       }[step.algorithm];
     }
     return `Sin un modelo de lenguaje conectado no puedo responder preguntas libres, pero te cuento lo que sé del paso: ${step.question} ${step.hints[0]}`;
@@ -246,6 +270,14 @@ export class CannedProvider implements LLMProvider {
       bst: '¿Cómo quedaría el árbol si insertaras los valores ya ordenados?',
       bfs: '¿Por qué BFS encuentra el camino con menos tramos, pero no necesariamente el más rápido?',
       dijkstra: '¿Por qué una vez fijada una estación su tiempo ya no puede mejorar?',
+      heap: '¿Por qué la raíz del montículo siempre es la torre más alta de las que faltan?',
+      hash: '¿Qué pasaría con las búsquedas si la tabla estuviera casi llena?',
+      traversal: '¿Por qué el recorrido inorden de un árbol de búsqueda sale ordenado?',
+      avl: '¿Cómo distingues un caso de rotación simple de uno de rotación doble?',
+      quadtree: '¿Por qué descartar un barrio completo ahorra trabajo frente a revisar todos los lugares?',
+      hanoi: '¿Por qué mover n pisos exige mover dos veces una torre de n − 1 pisos?',
+      floyd: '¿Por qué la liebre no puede "saltarse" a la tortuga dentro del ciclo sin encontrarla?',
+      shunting: '¿Por qué en 2 ^ 3 ^ 2 el segundo ^ no saca al primero de la pila?',
     };
     const balance = recap.errors === 0 ? 'Sin embotellamientos: tráfico perfecto.' : `Tuviste ${recap.errors} embotellamiento${recap.errors === 1 ? '' : 's'} y los resolviste.`;
     return `${balance} Para pensar: ${pregunta[recap.algorithm]}`;

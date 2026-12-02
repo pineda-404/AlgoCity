@@ -662,5 +662,357 @@
     },
     "inicio": "Puerta 3",
     "destino": "CTIC"
+  },
+  {
+    "id": "e20",
+    "algoritmo": "heap",
+    "titulo": "Torres por apilar",
+    "metafora": "Cinco torres: arma un montículo donde cada torre padre supere a sus hijas y muda la más alta al final.",
+    "nivel": "basico",
+    "datos": [
+      4,
+      10,
+      3,
+      5,
+      1
+    ]
+  },
+  {
+    "id": "e21",
+    "algoritmo": "heap",
+    "titulo": "Montículo del puerto",
+    "metafora": "Siete grúas de distinta altura: ordénalas con un montículo de máximos.",
+    "nivel": "intermedio",
+    "datos": [
+      12,
+      3,
+      17,
+      8,
+      34,
+      25,
+      1
+    ]
+  },
+  {
+    "id": "e35",
+    "algoritmo": "hash",
+    "titulo": "Calle de siete lotes",
+    "metafora": "Cinco edificios buscan lote en una calle de 7: cada uno va al lote x mod 7.",
+    "nivel": "basico",
+    "datos": [
+      10,
+      22,
+      31,
+      4,
+      15
+    ],
+    "tamano": 7
+  },
+  {
+    "id": "e36",
+    "algoritmo": "hash",
+    "titulo": "Calle llena de colisiones",
+    "metafora": "Ocho edificios en 11 lotes: algunos tendrán que dar la vuelta a la calle.",
+    "nivel": "intermedio",
+    "datos": [
+      27,
+      18,
+      29,
+      28,
+      39,
+      13,
+      16,
+      42
+    ],
+    "tamano": 11
+  },
+  {
+    "id": "e27",
+    "algoritmo": "traversal",
+    "titulo": "Inspección en preorden",
+    "metafora": "El inspector anota cada cruce antes de recorrer sus avenidas.",
+    "nivel": "basico",
+    "inserciones": [
+      50,
+      30,
+      70,
+      20,
+      40
+    ],
+    "recorrido": "preorden"
+  },
+  {
+    "id": "e28",
+    "algoritmo": "traversal",
+    "titulo": "Inspección en inorden",
+    "metafora": "El inspector anota cada cruce entre su avenida izquierda y la derecha.",
+    "nivel": "intermedio",
+    "inserciones": [
+      40,
+      20,
+      60,
+      10,
+      30,
+      50,
+      70
+    ],
+    "recorrido": "inorden"
+  },
+  {
+    "id": "e29",
+    "algoritmo": "traversal",
+    "titulo": "Inspección en postorden",
+    "metafora": "El inspector anota cada cruce solo después de recorrer sus dos avenidas.",
+    "nivel": "avanzado",
+    "inserciones": [
+      45,
+      25,
+      65,
+      15,
+      35,
+      55,
+      75,
+      30
+    ],
+    "recorrido": "postorden"
+  },
+  {
+    "id": "e30",
+    "algoritmo": "avl",
+    "titulo": "Avenida que se inclina",
+    "metafora": "Valores que llegan en orden creciente: sin rotaciones el árbol sería una sola avenida.",
+    "nivel": "basico",
+    "inserciones": [
+      10,
+      20,
+      30,
+      40,
+      50
+    ]
+  },
+  {
+    "id": "e31",
+    "algoritmo": "avl",
+    "titulo": "Barrio en zigzag",
+    "metafora": "Un valor que entra en zigzag obliga a una rotación doble.",
+    "nivel": "intermedio",
+    "inserciones": [
+      50,
+      30,
+      70,
+      20,
+      40,
+      35
+    ]
+  },
+  {
+    "id": "e32",
+    "algoritmo": "avl",
+    "titulo": "Las cuatro rotaciones",
+    "metafora": "Una secuencia que provoca rotaciones simples y dobles.",
+    "nivel": "avanzado",
+    "inserciones": [
+      30,
+      20,
+      10,
+      40,
+      50,
+      35
+    ]
+  },
+  {
+    "id": "e37",
+    "algoritmo": "quadtree",
+    "titulo": "Lugares del campus UNI en la zona",
+    "metafora": "Mapa esquemático del campus UNI: ¿qué lugares caen dentro de la zona marcada?",
+    "nivel": "basico",
+    "puntos": [
+      {
+        "id": "Puerta 3",
+        "x": 10,
+        "y": 80
+      },
+      {
+        "id": "Biblioteca",
+        "x": 40,
+        "y": 82
+      },
+      {
+        "id": "Pab. Central",
+        "x": 38,
+        "y": 42
+      },
+      {
+        "id": "Comedor",
+        "x": 68,
+        "y": 70
+      },
+      {
+        "id": "CTIC",
+        "x": 90,
+        "y": 48
+      },
+      {
+        "id": "Pab. R (FC)",
+        "x": 70,
+        "y": 22
+      },
+      {
+        "id": "Estadio",
+        "x": 15,
+        "y": 20
+      }
+    ],
+    "rango": [
+      30,
+      35,
+      75,
+      85
+    ]
+  },
+  {
+    "id": "e38",
+    "algoritmo": "quadtree",
+    "titulo": "Servicios del distrito",
+    "metafora": "Ocho servicios de la ciudad: descarta barrios enteros que no tocan la zona.",
+    "nivel": "intermedio",
+    "puntos": [
+      {
+        "id": "Mercado",
+        "x": 12,
+        "y": 15
+      },
+      {
+        "id": "Parque",
+        "x": 30,
+        "y": 40
+      },
+      {
+        "id": "Museo",
+        "x": 55,
+        "y": 20
+      },
+      {
+        "id": "Hospital",
+        "x": 80,
+        "y": 35
+      },
+      {
+        "id": "Colegio",
+        "x": 65,
+        "y": 60
+      },
+      {
+        "id": "Teatro",
+        "x": 85,
+        "y": 85
+      },
+      {
+        "id": "Estación",
+        "x": 45,
+        "y": 75
+      },
+      {
+        "id": "Plaza",
+        "x": 20,
+        "y": 90
+      }
+    ],
+    "rango": [
+      40,
+      10,
+      70,
+      65
+    ]
+  },
+  {
+    "id": "e22",
+    "algoritmo": "hanoi",
+    "titulo": "Mudanza de tres pisos",
+    "metafora": "La grúa muda una torre de 3 pisos del lote A al lote C.",
+    "nivel": "basico",
+    "discos": 3
+  },
+  {
+    "id": "e23",
+    "algoritmo": "hanoi",
+    "titulo": "Mudanza de cuatro pisos",
+    "metafora": "Una torre de 4 pisos: 15 movimientos sin un solo error.",
+    "nivel": "intermedio",
+    "discos": 4
+  },
+  {
+    "id": "e24",
+    "algoritmo": "floyd",
+    "titulo": "Circuito del centro",
+    "metafora": "Una avenida de un solo sentido que, al final, regresa a la cuadra C.",
+    "nivel": "basico",
+    "etiquetas": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "cicloEn": 2
+  },
+  {
+    "id": "e25",
+    "algoritmo": "floyd",
+    "titulo": "Avenida sin retorno",
+    "metafora": "¿Esta avenida tiene circuito o termina en algún lugar?",
+    "nivel": "basico",
+    "etiquetas": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
+    "cicloEn": null
+  },
+  {
+    "id": "e26",
+    "algoritmo": "floyd",
+    "titulo": "Ruta turística circular",
+    "metafora": "Nueve paradas: el bus turístico vuelve a pasar por el Teatro.",
+    "nivel": "intermedio",
+    "etiquetas": [
+      "Plaza",
+      "Museo",
+      "Banco",
+      "Teatro",
+      "Parque",
+      "Mercado",
+      "Puerto",
+      "Faro",
+      "Muelle"
+    ],
+    "cicloEn": 3
+  },
+  {
+    "id": "e33",
+    "algoritmo": "shunting",
+    "titulo": "Tren de tres vagones",
+    "metafora": "Convierte 3 + 4 * 2 a postfija: el * tiene prioridad sobre el +.",
+    "nivel": "basico",
+    "expresion": "3 + 4 * 2"
+  },
+  {
+    "id": "e34",
+    "algoritmo": "shunting",
+    "titulo": "Paréntesis en el patio",
+    "metafora": "Los paréntesis cambian el orden: (1 + 2) * 3 - 4 / 2.",
+    "nivel": "intermedio",
+    "expresion": "( 1 + 2 ) * 3 - 4 / 2"
+  },
+  {
+    "id": "e39",
+    "algoritmo": "shunting",
+    "titulo": "Potencias encadenadas",
+    "metafora": "La potencia asocia a la derecha: 2 ^ 3 ^ 2 - (5 - 1) * 2.",
+    "nivel": "avanzado",
+    "expresion": "2 ^ 3 ^ 2 - ( 5 - 1 ) * 2"
   }
 ]

@@ -1,6 +1,7 @@
 import type { Action, ActionKind, Mood } from './types';
 import { norm } from './engines/engine';
 import { matchNode } from './engines/graph';
+import type { Opcion } from './engines/engine';
 
 /**
  * Intérprete de comandos (RF-03, RF-05). Funciona igual para voz, texto y botones,
@@ -27,6 +28,32 @@ export interface CommandContext {
   nodes?: string[];
   /** Traduce "entra el 27" a izquierda/derecha según el estado actual. */
   numberAction?: (n: number) => Action | null;
+  /** Opciones del motor en el estado actual (Hanói, Floyd, Shunting-Yard, AVL, hash, quadtree). */
+  opciones?: Opcion[] | null;
+}
+
+/** Busca la opción cuya frase coincide con lo dicho (gana la coincidencia más larga). */
+export function matchOpcion(opciones: Opcion[], t: string): Opcion | null {
+  const num = t.match(/^(?:opcion|la|numero|boton)?\s*(\d)$/);
+  const palabra = t.match(/^(?:opcion|la opcion|numero|boton)\s+(\w+)$/);
+  const n = num ? Number(num[1]) : palabra && palabra[1] in NUMEROS ? NUMEROS[palabra[1]] : null;
+  if (n !== null) {
+    const o = opciones.find((x) => x.atajo === String(n));
+    if (o) return o;
+  }
+  const frase = ` ${t} `;
+  let mejor: Opcion | null = null;
+  let largo = 0;
+  for (const o of opciones) {
+    for (const a of [o.label, ...o.alias]) {
+      const k = norm(a);
+      if (k && frase.includes(` ${k} `) && k.length > largo) {
+        mejor = o;
+        largo = k.length;
+      }
+    }
+  }
+  return mejor;
 }
 
 const NUMEROS: Record<string, number> = {
@@ -76,6 +103,10 @@ export function parseCommand(texto: string, ctx: CommandContext): Command {
 
   if (!pregunta) {
     const a = ctx.acciones;
+    if (ctx.opciones?.length) {
+      const o = matchOpcion(ctx.opciones, t);
+      if (o) return { type: 'action', action: o.action };
+    }
     if (a.includes('skip') && has(t, /\b(no intercambi\w*|no cambi\w*|avanza|avanzar|avanzo|sigue|siguiente|continua|deja asi|dejalo|pasa)\b/)) {
       return { type: 'action', action: { kind: 'skip' } };
     }
@@ -106,14 +137,15 @@ export function parseCommand(texto: string, ctx: CommandContext): Command {
 }
 
 /** Comandos que se muestran en "¿Qué puedo decir?" (RF-19), según la pantalla. */
-export function commandHelp(acciones: ActionKind[], ejemploNodo?: string): { frase: string; efecto: string; atajo?: string }[] {
+export function commandHelp(acciones: ActionKind[], ejemploNodo?: string, opciones?: Opcion[] | null): { frase: string; efecto: string; atajo?: string }[] {
   const lista: { frase: string; efecto: string; atajo?: string }[] = [];
+  for (const o of opciones ?? []) lista.push({ frase: o.alias[0] ? `${o.label} (o "${o.alias[0]}")` : o.label, efecto: 'Elige esta opción', atajo: o.atajo });
   if (acciones.includes('swap')) lista.push({ frase: 'Intercambia (o "intercambia el 8 con el 5")', efecto: 'Cambia de lugar los dos edificios comparados', atajo: 'I' });
   if (acciones.includes('skip')) lista.push({ frase: 'Avanza', efecto: 'Pasa a la siguiente pareja sin intercambiar', atajo: 'A' });
   if (acciones.includes('left')) lista.push({ frase: 'Izquierda (o "menor")', efecto: 'Elige el lado izquierdo', atajo: '←' });
   if (acciones.includes('right')) lista.push({ frase: 'Derecha (o "mayor")', efecto: 'Elige el lado derecho', atajo: '→' });
   if (acciones.includes('found')) lista.push({ frase: 'Encontrado (o "es este")', efecto: 'Indica que el edificio del medio es el que buscas', atajo: 'E' });
-  if (acciones.includes('visit')) lista.push({ frase: `Visita ${ejemploNodo ?? 'B'}`, efecto: 'Visita o fija esa estación', atajo: 'Clic en la estación' });
+  if (acciones.includes('visit')) lista.push({ frase: `Visita ${ejemploNodo ?? 'B'}`, efecto: 'Visita esa estación o ese cruce', atajo: 'Clic en el mapa' });
   lista.push(
     { frase: 'Retrocede el tiempo (o "retrocede 2")', efecto: 'Deshace uno o varios pasos', atajo: 'Z' },
     { frase: 'Dame una pista', efecto: 'Pista gradual: orientación, pregunta y ejemplo', atajo: 'P' },

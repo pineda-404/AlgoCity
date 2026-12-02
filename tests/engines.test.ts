@@ -28,7 +28,8 @@ describe('variantes generadas y datos aleatorios', () => {
         let s = eng.init(ex);
         for (const a of solve(eng, s)) s = eng.step(s, a).state;
         expect(eng.done(s)).toBe(true);
-        if (ex.datos) expect((s as { a: number[] }).a).toEqual(sorted(ex.datos));
+        // Los algoritmos de ordenamiento (y la búsqueda binaria, que ordena al iniciar) dejan la avenida ordenada.
+        if (ex.datos && alg !== 'hash') expect((s as { a: number[] }).a).toEqual(sorted(ex.datos));
       }
     });
   }

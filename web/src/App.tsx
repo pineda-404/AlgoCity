@@ -1,20 +1,59 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Exercise } from '@shared/types';
 import type { TextSize } from '@shared/profile';
 import { useStore } from './state/store';
 import { Logo } from './components/ui';
 import { VozFlotante } from './components/VozControl';
+import { CerrarSesion } from './components/Sesion';
+import { useNarrow } from './city/useNarrow';
 import { health, setConsent, type Health } from './llm/client';
 import type { PracticeResult } from './practice/usePractice';
 import { Bienvenida } from './screens/Bienvenida';
-import { Preferencias } from './screens/Preferencias';
 import { Inicio } from './screens/Inicio';
-import { Catalogo } from './screens/Catalogo';
-import { Practica } from './screens/Practica';
-import { Resumen } from './screens/Resumen';
-import { Salas } from './screens/Salas';
-import { Sala } from './screens/Sala';
-import { Perfil } from './screens/Perfil';
+
+// Code splitting (recomendación 1 del Lab 13): la bienvenida y la ciudad van en el paquete
+// inicial; el resto de pantallas (práctica, escenas, salas…) se descarga al entrar a ellas.
+const cargas = {
+  preferencias: () => import('./screens/Preferencias'),
+  catalogo: () => import('./screens/Catalogo'),
+  practica: () => import('./screens/Practica'),
+  resumen: () => import('./screens/Resumen'),
+  salas: () => import('./screens/Salas'),
+  sala: () => import('./screens/Sala'),
+  perfil: () => import('./screens/Perfil'),
+};
+const Preferencias = lazy(() => cargas.preferencias().then((m) => ({ default: m.Preferencias })));
+const Catalogo = lazy(() => cargas.catalogo().then((m) => ({ default: m.Catalogo })));
+const Practica = lazy(() => cargas.practica().then((m) => ({ default: m.Practica })));
+const Resumen = lazy(() => cargas.resumen().then((m) => ({ default: m.Resumen })));
+const Salas = lazy(() => cargas.salas().then((m) => ({ default: m.Salas })));
+const Sala = lazy(() => cargas.sala().then((m) => ({ default: m.Sala })));
+const Perfil = lazy(() => cargas.perfil().then((m) => ({ default: m.Perfil })));
+
+/** Esqueleto mientras llega el código de una pantalla (skeleton screen, Lab 13). */
+function Esqueleto() {
+  return (
+    <div className="esqueleto" role="status" aria-live="polite">
+      <span className="sr-only">Cargando pantalla…</span>
+      <div className="esq-linea titulo" />
+      <div className="esq-linea corta" />
+      <div className="esq-bloque" />
+      <div className="esq-bloque bajo" />
+    </div>
+  );
+}
+
+/** Mueve el foco al título de la pantalla cuando esta ya se montó (también tras la carga diferida). */
+function Enfocar() {
+  useEffect(() => {
+    const h = document.querySelector<HTMLElement>('main h1');
+    if (h) {
+      h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
+    }
+  }, []);
+  return null;
+}
 
 export interface Route {
   name: 'bienvenida' | 'preferencias' | 'inicio' | 'catalogo' | 'practica' | 'resumen' | 'salas' | 'sala' | 'perfil';
@@ -71,6 +110,10 @@ export function App() {
   const [red, setRed] = useState<Health | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [instalar, setInstalar] = useState<InstallEvent | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [salir, setSalir] = useState(false);
+  // Lab 13, recomendación 2: en celular la barra es de una sola fila y el resto va en un menú.
+  const movil = useNarrow(768);
 
   useEffect(() => {
     const on = () => setRoute(parse(location.hash));
@@ -103,6 +146,14 @@ export function App() {
 
   useEffect(() => setConsent(profile?.prefs.consentimientoLLM ?? true), [profile?.prefs.consentimientoLLM]);
 
+  useEffect(() => setMenu(false), [route.name, movil]);
+  useEffect(() => {
+    if (!menu) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [menu]);
+
   const go = useCallback((name: Route['name'], param?: string) => {
     const h = `#/${name}${param ? `/${encodeURIComponent(param)}` : ''}`;
     if (location.hash !== h) location.hash = h;
@@ -125,13 +176,19 @@ export function App() {
   // Sin perfil solo se puede ver la bienvenida (o entrar directo a una sala por enlace).
   const efectiva: Route = !profile && route.name !== 'bienvenida' ? { name: 'bienvenida', param: route.name === 'sala' ? route.param : undefined } : route;
 
-  // Mueve el foco al título de cada pantalla para lectores de pantalla.
+  // Con la pantalla ya pintada, se precargan las demás en segundo plano para que navegar sea inmediato.
   useEffect(() => {
-    const h = document.querySelector<HTMLElement>('main h1');
-    if (h) {
-      h.setAttribute('tabindex', '-1');
-      h.focus({ preventScroll: true });
-    }
+    if (!profile) return;
+    const precargar = () => Object.values(cargas).forEach((c) => void c().catch(() => undefined));
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+    const t = w.requestIdleCallback ? w.requestIdleCallback(precargar, { timeout: 4000 }) : window.setTimeout(precargar, 2500);
+    return () => {
+      if (!w.requestIdleCallback) clearTimeout(t);
+    };
+  }, [!!profile]);
+
+  // Título de la pestaña; el foco lo mueve <Enfocar> cuando la pantalla ya está montada.
+  useEffect(() => {
     const titulos: Record<string, string> = { bienvenida: 'Bienvenida', preferencias: 'Tu forma de aprender', inicio: 'Mi ciudad', catalogo: 'Catálogo', practica: 'Práctica', resumen: 'Resumen', salas: 'Salas', sala: 'Sala', perfil: 'Mi perfil' };
     document.title = `${titulos[efectiva.name]} · AlgoCity`;
   }, [efectiva.name, efectiva.param]);
@@ -166,38 +223,48 @@ export function App() {
             <Logo />
             <b>AlgoCity</b>
           </a>
-          {profile && (
-            <nav className="nav" aria-label="Principal">
-              {enlaces.map(([n, l]) => (
-                <a key={n} href={`#/${n}`} aria-current={efectiva.name === n || (n === 'salas' && efectiva.name === 'sala') ? 'page' : undefined}>{l}</a>
-              ))}
-            </nav>
+          {profile && movil && (
+            <button className="ctrl menu-btn" aria-expanded={menu} aria-controls="menu-principal" onClick={() => setMenu((m) => !m)}>
+              <span aria-hidden="true">{menu ? '✕' : '☰'}</span> Menú
+            </button>
           )}
-          <div className="barra-der">
-            {profile && (
-              <>
+          {profile && (
+            <div id="menu-principal" className={`menu${movil ? ' movil' : ''}${menu ? ' abierto' : ''}`} hidden={movil && !menu}>
+              <nav className="nav" aria-label="Principal">
+                {enlaces.map(([n, l]) => (
+                  <a key={n} href={`#/${n}`} aria-current={efectiva.name === n || (n === 'salas' && efectiva.name === 'sala') ? 'page' : undefined}>{l}</a>
+                ))}
+              </nav>
+              <div className="barra-der">
                 <button className="ctrl" onClick={() => cambiarTexto(-1)} aria-label="Reducir tamaño de texto">A−</button>
                 <button className="ctrl" onClick={() => cambiarTexto(1)} aria-label="Aumentar tamaño de texto">A+</button>
                 <button className="ctrl" aria-pressed={profile.prefs.contraste === 'alto'} onClick={() => update((p) => ({ ...p, prefs: { ...p.prefs, contraste: p.prefs.contraste === 'alto' ? 'estandar' : 'alto' } }))}>Contraste</button>
-              </>
-            )}
-            {instalar && (
-              <button className="ctrl" onClick={async () => { await instalar.prompt(); setInstalar(null); }}>Instalar app</button>
-            )}
-            <span className="estado-red" title={red?.cadena.join(' → ')}>
-              <span className={`punto ${sinRed ? 'off' : 'on'}`} aria-hidden="true" />
-              {sinRed ? 'Sin conexión' : red?.conModelo ? 'IA conectada' : 'En línea'}
-            </span>
-          </div>
+                {instalar && (
+                  <button className="ctrl" onClick={async () => { await instalar.prompt(); setInstalar(null); }}>Instalar app</button>
+                )}
+                <button className="ctrl salir" onClick={() => { setMenu(false); setSalir(true); }}>Cerrar sesión</button>
+              </div>
+            </div>
+          )}
+          <span className="estado-red" title={red?.cadena.join(' → ')}>
+            <span className={`punto ${sinRed ? 'off' : 'on'}`} aria-hidden="true" />
+            {sinRed ? 'Sin conexión' : red?.conModelo ? 'IA conectada' : 'En línea'}
+          </span>
         </header>
         {sinRed && (
           <div className="aviso" role="status">
             <b>Modo sin conexión.</b> Puedes practicar todos los ejercicios; el Arquitecto Jefe usa respuestas predefinidas y las salas no están disponibles.
           </div>
         )}
-        <main id="contenido">{pantalla}</main>
+        <main id="contenido">
+          <Suspense fallback={<Esqueleto />}>
+            {pantalla}
+            <Enfocar key={`${efectiva.name}/${efectiva.param ?? ''}`} />
+          </Suspense>
+        </main>
       </div>
       <VozFlotante />
+      {salir && <CerrarSesion onClose={() => setSalir(false)} onSalir={() => { setSalir(false); go('bienvenida'); }} />}
     </NavCtx.Provider>
   );
 }

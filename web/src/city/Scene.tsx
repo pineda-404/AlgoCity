@@ -1,9 +1,10 @@
-import type { BinaryState, BstState, BubbleState, GraphState, InsertionState, MergeState, QuickState } from '@shared/engines';
+import type { AvlState, BinaryState, BstState, BubbleState, FloydState, GraphState, HanoiState, HashState, HeapState, InsertionState, MergeState, QuadState, QuickState, ShuntingState, TraversalState } from '@shared/engines';
 import { ENGINES, binaryMid } from '@shared/engines';
 import type { Exercise } from '@shared/types';
 import { Buildings, type Zone } from './Buildings';
 import { Tree } from './Tree';
 import { Metro } from './Metro';
+import { AvlScene, FloydScene, HanoiScene, HashScene, HeapScene, QuadScene, ShuntingScene, TraversalScene } from './Silabo';
 
 /** Traduce el estado de cada motor a su escena urbana (RF-06, RF-07). */
 export function Scene({ ex, state, jam, jamNode, onVisit }: { ex: Exercise; state: unknown; jam: boolean; jamNode?: string | null; onVisit?: (n: string) => void }) {
@@ -60,6 +61,14 @@ export function Scene({ ex, state, jam, jamNode, onVisit }: { ex: Exercise; stat
           zones={zones} out={done ? undefined : s.out} jam={jam} done={done} ariaLabel={aria} />
       );
     }
+    case 'heap': return <HeapScene s={state as HeapState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'hash': return <HashScene s={state as HashState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'traversal': return <TraversalScene s={state as TraversalState} jam={jam} jamNode={jamNode} done={done} onVisit={onVisit} ariaLabel={aria} />;
+    case 'avl': return <AvlScene s={state as AvlState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'quadtree': return <QuadScene s={state as QuadState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'hanoi': return <HanoiScene s={state as HanoiState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'floyd': return <FloydScene s={state as FloydState} jam={jam} done={done} ariaLabel={aria} />;
+    case 'shunting': return <ShuntingScene s={state as ShuntingState} jam={jam} done={done} ariaLabel={aria} />;
     case 'bst':
       return <Tree s={state as BstState} jam={jam} done={done} ariaLabel={aria} />;
     case 'bfs':

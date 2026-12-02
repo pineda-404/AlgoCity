@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Exercise } from '@shared/types';
-import { ES_GRAFO, type GraphState } from '@shared/engines';
+import { ES_GRAFO, etiquetaNodo, type GraphState, type TraversalState } from '@shared/engines';
 import { useNarrow } from '../city/useNarrow';
 import { GuiaInicial, guiaVista } from './GuiaInicial';
 import { Scene } from '../city/Scene';
@@ -31,7 +31,18 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
   const angosto = useNarrow(980);
   const [guia, setGuia] = useState(() => !guiaVista());
   const ultimo = [...p.msgs].reverse().find((m) => m.kind !== 'tu' && m.kind !== 'pensando');
-  const pendientes = grafo ? (state as GraphState).nodes.filter((n) => !(state as GraphState).order.includes(n)) : [];
+  const arbol = exercise.algoritmo === 'traversal';
+  const ops = eng.opciones?.(state) ?? null;
+  const pendientes = grafo
+    ? (state as GraphState).nodes.filter((n) => !(state as GraphState).order.includes(n))
+    : arbol
+      ? (() => {
+          const t = state as TraversalState;
+          const ya = new Set(t.orden.slice(0, t.k));
+          return t.nodes.map((_, i) => i).filter((i) => !ya.has(i)).sort((a, b) => t.nodes[a].v - t.nodes[b].v).map((i) => etiquetaNodo(t, i));
+        })()
+      : [];
+  const clicMapa = grafo || arbol;
   const bloqueado = !!coop && !coop.miTurno;
 
   // Atajos de teclado (RF-05)
@@ -39,6 +50,11 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable], [role="dialog"]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const opcion = ops?.find((o) => o.atajo === e.key);
+      if (opcion) {
+        e.preventDefault();
+        return p.run({ type: 'action', action: opcion.action }, 'teclado');
+      }
       const accion = eng.acciones.find((a) => BOTONES[a] && (e.key === BOTONES[a].key || e.key === BOTONES[a].key.toUpperCase()));
       if (accion) {
         e.preventDefault();
@@ -58,10 +74,13 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [eng, p]);
+  }, [eng, p, ops]);
 
+  const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const sugerencias = [
-    ...eng.acciones.flatMap((a) => ({ swap: ['Intercambia'], skip: ['Avanza'], left: ['Izquierda'], right: ['Derecha'], found: ['Encontrado'], visit: pendientes.length ? [`Visita ${pendientes[0]}`] : [] }[a] ?? [])),
+    ...(ops
+      ? ops.slice(0, 3).map((o) => mayus(o.alias[0] ?? o.label))
+      : eng.acciones.flatMap((a) => ({ swap: ['Intercambia'], skip: ['Avanza'], left: ['Izquierda'], right: ['Derecha'], found: ['Encontrado'], visit: pendientes.length ? [`Visita ${pendientes[0]}`] : [], pick: [] }[a] ?? []))),
     ...(examen ? [] : ['Retrocede el tiempo', 'Dame una pista', '¿Por qué?']),
     '¿Qué puedo decir?',
   ];
@@ -80,7 +99,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
         <p className="tenue" style={{ marginBottom: 10 }}>{eng.escena}</p>
 
         <div className="lienzo">
-          <Scene ex={exercise} state={state} jam={!!p.jam} jamNode={p.jam?.node} onVisit={grafo && !bloqueado ? (n) => p.run({ type: 'action', action: { kind: 'visit', node: n } }, 'boton') : undefined} />
+          <Scene ex={exercise} state={state} jam={!!p.jam} jamNode={p.jam?.node} onVisit={clicMapa && !bloqueado ? (n) => p.run({ type: 'action', action: { kind: 'visit', node: n } }, 'boton') : undefined} />
           <div className="lienzo-pie">
             {!examen && <button className="btn chico" onClick={() => p.run({ type: 'undo', steps: 1 }, 'boton')} disabled={bloqueado || (!!coop && !coop.puedeDeshacer)}>⟲ Retroceder <kbd>Z</kbd></button>}
             {!examen && <button className="btn chico" onClick={() => p.run({ type: 'hint' }, 'boton')} disabled={p.done}>Pista <kbd>P</kbd></button>}
@@ -93,19 +112,34 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
 
         <p className="pregunta" aria-live="polite">{p.done ? eng.final(state) : bloqueado ? `Turno de ${coop!.turnoDe}. ${eng.intro(state)}` : eng.intro(state)}</p>
         {/* En celular el panel del asistente queda abajo: se muestra aquí su último mensaje. */}
-        {angosto && ultimo && (
-          <div className={`msg ${ultimo.kind} ultimo-msg`} aria-hidden="true">
-            <small>{ultimo.who}</small>{ultimo.text}
+        {/* Antes del primer mensaje se reserva el mismo bloque con la bienvenida: evita el salto de diseño (CLS). */}
+        {angosto && (
+          <div className={`msg ${ultimo?.kind ?? 'info'} ultimo-msg`} aria-hidden="true">
+            <small>{ultimo?.who ?? 'Arquitecto Jefe'}</small>{ultimo?.text ?? `${exercise.titulo}. ${exercise.metafora} ${eng.intro(state)}`}
           </div>
         )}
 
         {!p.done && (
           <div className="acciones-alg" role="group" aria-label="Acciones del algoritmo">
-            {eng.acciones.filter((a) => BOTONES[a]).map((a) => (
-              <button key={a} className="btn ambar" disabled={bloqueado} onClick={() => p.run({ type: 'action', action: { kind: a } as never }, 'boton')}>
-                {BOTONES[a].label} <kbd>{BOTONES[a].atajo}</kbd>
-              </button>
-            ))}
+            {ops
+              ? ops.map((o) => (
+                  <button key={o.label} className="btn ambar" disabled={bloqueado} onClick={() => p.run({ type: 'action', action: o.action }, 'boton')}>
+                    {o.label} {o.atajo && <kbd>{o.atajo}</kbd>}
+                  </button>
+                ))
+              : eng.acciones.filter((a) => BOTONES[a]).map((a) => (
+                  <button key={a} className="btn ambar" disabled={bloqueado} onClick={() => p.run({ type: 'action', action: { kind: a } as never }, 'boton')}>
+                    {BOTONES[a].label} <kbd>{BOTONES[a].atajo}</kbd>
+                  </button>
+                ))}
+            {arbol && (
+              <div className="nodos-btns" role="group" aria-label="Cruce a visitar">
+                <span className="tenue">Visitar cruce (o clic en el árbol):</span>
+                {pendientes.map((n) => (
+                  <button key={n} className="btn chico" disabled={bloqueado} onClick={() => p.run({ type: 'action', action: { kind: 'visit', node: n } }, 'boton')}>{n}</button>
+                ))}
+              </div>
+            )}
             {grafo && (
               <label className="campo" style={{ flex: '1 1 260px' }}>
                 <span className="sr-only">Estación a visitar</span>
@@ -155,7 +189,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
           </pre>
         </details>
 
-        <ReferenciaRapida acciones={eng.acciones.filter((a) => BOTONES[a]).map((a) => BOTONES[a])} grafo={grafo} examen={examen} abierta={!angosto} />
+        <ReferenciaRapida acciones={ops ? ops.filter((o) => o.atajo).map((o) => ({ label: o.label, atajo: o.atajo! })) : eng.acciones.filter((a) => BOTONES[a]).map((a) => BOTONES[a])} grafo={clicMapa} examen={examen} abierta={!angosto} />
 
         <details className="panel plegable" open>
           <summary className="etiqueta">Estado</summary>
@@ -172,7 +206,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
       </aside>
 
       {guia && !p.helpOpen && <GuiaInicial algoritmo={eng.nombre} grafo={grafo} onClose={() => setGuia(false)} />}
-      {p.helpOpen && <HelpDialog acciones={eng.acciones} nodo={pendientes[0]} onClose={() => p.setHelpOpen(false)} />}
+      {p.helpOpen && <HelpDialog acciones={ops ? eng.acciones.filter((a) => a !== 'left' && a !== 'right') : eng.acciones} nodo={pendientes[0]} opciones={ops} onClose={() => p.setHelpOpen(false)} />}
       {p.confirm && (
         <Dialog titulo="¿Quisiste decir esto?" onClose={() => p.confirmar(false)}>
           <p style={{ fontSize: '1.2rem', marginBottom: 16 }}>“{p.confirm.text}”</p>
@@ -200,7 +234,7 @@ export function PracticeView({ exercise, examen, coop, onProgress, onFinish, ext
 function ReferenciaRapida({ acciones, grafo, examen, abierta }: { acciones: { label: string; atajo: string }[]; grafo: boolean; examen: boolean; abierta: boolean }) {
   const filas: [string, string][] = [
     ...acciones.map((a): [string, string] => [a.atajo, a.label.replace(/[←→✓]\s?|\s?[←→]/g, '').trim()]),
-    ...(grafo ? [['Clic', 'Visitar la estación del mapa'] as [string, string]] : []),
+    ...(grafo ? [['Clic', 'Visitar el nodo del mapa'] as [string, string]] : []),
     ...(examen ? [] : [['Z', 'Retroceder el tiempo'], ['P', 'Pedir una pista']] as [string, string][]),
     ['R', 'Repetir lo último'],
     ['S', 'Parar la voz'],
